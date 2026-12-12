@@ -53,17 +53,27 @@ export function guardarTamano(v: TamanoEnlace): void {
   localStorage.setItem(CLAVE_TAMANO, v);
 }
 
-/** Anchura del mosaico y altura de la imagen por nivel (`m` = tamaño actual). */
-const CLASES_TAMANO: Record<TamanoEnlace, { caja: string; imagen: string }> = {
-  xxs: { caja: "w-16", imagen: "h-12" },
-  xs: { caja: "w-20", imagen: "h-14" },
-  s: { caja: "w-24", imagen: "h-16" },
-  m: { caja: "w-28", imagen: "h-20" },
-  l: { caja: "w-32", imagen: "h-24" },
-  xl: { caja: "w-36", imagen: "h-28" },
+/** Ancho mínimo de columna de la rejilla por nivel (`m` = tamaño por defecto). */
+const ANCHO_COLUMNA: Record<TamanoEnlace, string> = {
+  xxs: "4rem",
+  xs: "5rem",
+  s: "6rem",
+  m: "7rem",
+  l: "8rem",
+  xl: "9rem",
 };
 
+/** Rejilla de mosaicos: columnas iguales que llenan el ancho, con `--tile` como mínimo. */
+export const CLASE_REJILLA =
+  "grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(var(--tile),1fr))]";
+
+/** Estilo que fija `--tile` en el contenedor de la rejilla según el tamaño elegido. */
+export function estiloRejilla(tamano: TamanoEnlace): React.CSSProperties {
+  return { "--tile": ANCHO_COLUMNA[tamano] } as React.CSSProperties;
+}
+
 import { IconoLapiz, IconoPapelera } from "./Iconos.js";
+import { BotonIcono } from "./ui/BotonIcono.js";
 
 export function MosaicoFavorito({
   favorito,
@@ -81,7 +91,7 @@ export function MosaicoFavorito({
   const registrarVisita = useRegistrarVisita();
   const dominio = dominioDe(favorito.url);
   const [tamano] = useState<TamanoEnlace>(() => leerTamano());
-  const clases = CLASES_TAMANO[tamano];
+  const pequeno = tamano === "xxs" || tamano === "xs";
 
   function abrir(e: React.MouseEvent) {
     // La gestión (editar/borrar) vive en botones propios; el mosaico abre.
@@ -91,38 +101,35 @@ export function MosaicoFavorito({
     window.open(favorito.url, apertura === "nueva" ? "_blank" : "_self", "noopener");
   }
 
+  // En la portada se eleva al pasar el puntero; en Gestión no, para no chocar con el arrastre.
+  const elevar = soloLectura
+    ? "motion-safe:hover:-translate-y-0.5 motion-safe:focus-visible:-translate-y-0.5"
+    : "";
+
   return (
-    <div className={`${clases.caja} shrink-0`}>
+    <div className="min-w-0">
       <a
         href={favorito.url}
         title={`${favorito.titulo} — ${dominio}`}
         onClick={abrir}
-        className={`flex ${clases.imagen} items-center justify-center overflow-hidden rounded border border-line bg-surface-raised`}
+        className={`block overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm transition duration-150 hover:border-brand hover:shadow-md focus-visible:border-brand focus-visible:shadow-md ${elevar}`}
       >
-        <ImagenFavorito favorito={favorito} variante="mosaico" />
+        <span className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-surface-soft">
+          <ImagenFavorito favorito={favorito} variante="mosaico" faviconPequeno={pequeno} />
+        </span>
+        <span className={`block text-center ${pequeno ? "px-1 py-1" : "px-2 py-1.5"}`}>
+          <span className="block truncate text-xs font-medium text-foreground">{favorito.titulo}</span>
+          <span className="block truncate text-[11px] text-muted">{dominio}</span>
+        </span>
       </a>
-      <p className="mt-1 truncate text-center text-xs text-soft">{favorito.titulo}</p>
-      <p className="truncate text-center text-xs text-muted">{dominio}</p>
       {!soloLectura && (
         <div className="mt-1 flex justify-center gap-1 text-xs">
-          <button
-            type="button"
-            onClick={onEditar}
-            title={`Editar ${favorito.titulo}`}
-            aria-label={`Editar ${favorito.titulo}`}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft"
-          >
+          <BotonIcono onClick={onEditar} aria-label={`Editar ${favorito.titulo}`} tono="suave">
             <IconoLapiz />
-          </button>
-          <button
-            type="button"
-            onClick={onBorrar}
-            title={`Borrar ${favorito.titulo}`}
-            aria-label={`Borrar ${favorito.titulo}`}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
-          >
+          </BotonIcono>
+          <BotonIcono onClick={onBorrar} aria-label={`Borrar ${favorito.titulo}`}>
             <IconoPapelera />
-          </button>
+          </BotonIcono>
         </div>
       )}
     </div>

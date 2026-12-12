@@ -219,6 +219,50 @@ export function IconoAbrirTodos(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Chevron hacia abajo (plegado/desplegado de secciones). */
+export function IconoChevron(props: React.SVGProps<SVGSVGElement>) {
+  return base({ width: 18, height: 18, ...props }, <path d="M6 9l6 6 6-6" />);
+}
+
+/** Asa de arrastre (seis puntos). */
+export function IconoArrastrar() {
+  return base(
+    { fill: "currentColor", stroke: "none" },
+    <>
+      <circle cx="9" cy="6" r="1.5" />
+      <circle cx="15" cy="6" r="1.5" />
+      <circle cx="9" cy="12" r="1.5" />
+      <circle cx="15" cy="12" r="1.5" />
+      <circle cx="9" cy="18" r="1.5" />
+      <circle cx="15" cy="18" r="1.5" />
+    </>,
+  );
+}
+
+/** Recargar (obtener vista previa de nuevo). */
+export function IconoRecargar() {
+  return base(
+    {},
+    <>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 5v6h-6" />
+    </>,
+  );
+}
+
+/** Marca de confirmación pequeña. */
+export function IconoCheck(props: React.SVGProps<SVGSVGElement>) {
+  return base({ width: 16, height: 16, ...props }, <path d="M4 12.5 9.5 18 20 6.5" />);
+}
+
+/** Estrella (marcar por defecto). */
+export function IconoEstrella() {
+  return base(
+    {},
+    <path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8Z" />,
+  );
+}
+
 /** Icono meteorológico según la clave del código WMO. */
 export function IconoTiempo({
   clave,

@@ -19,7 +19,7 @@ export function AcercaDe() {
       <h1 className="flex items-center gap-2 text-2xl font-bold">
         <IconoInfo /> Acerca de
       </h1>
-      <dl className="space-y-3 rounded border border-line p-4">
+      <dl className="space-y-3 rounded-xl border border-line bg-surface-raised/60 p-4 shadow-sm">
         <div>
           <dt className="text-sm text-muted">Aplicación</dt>
           <dd className="font-bold">TolochaHome</dd>

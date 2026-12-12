@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Favorito } from "../hooks/useBookmarks.js";
 import { useAuthStore } from "../stores/auth.js";
+import { tonoDe } from "../lib/monograma.js";
 
 export function dominioDe(url: string): string {
   try {
@@ -52,27 +53,33 @@ function useImagenPrivada(nombre: string | null): string | null {
 
 export type VarianteImagen = "mosaico" | "fila";
 
-/** Clases por contexto: el mosaico conserva su aspecto y la fila encaja en su miniatura. */
+/** Clases por contexto: el mosaico rellena su área de imagen y la fila su miniatura. */
 const CLASES: Record<VarianteImagen, { propia: string; favicon: string; inicial: string }> = {
   mosaico: {
     propia: "h-full w-full object-cover",
-    favicon: "",
-    inicial: "text-3xl font-bold text-brand",
+    favicon: "h-8 w-8 object-contain",
+    inicial: "text-2xl font-semibold",
   },
   fila: {
     propia: "h-full w-full object-cover",
-    favicon: "h-full w-full object-contain p-0.5",
-    inicial: "text-sm font-bold text-brand",
+    favicon: "h-full w-full object-contain p-1",
+    inicial: "text-sm font-semibold",
   },
 };
 
-/** Imagen de un favorito: imagen propia, favicon del sitio o letra inicial de respaldo. */
+/**
+ * Imagen de un favorito: imagen propia, favicon del sitio o monograma de respaldo
+ * (inicial sobre un tono estable derivado del dominio). Rellena su contenedor.
+ */
 export function ImagenFavorito({
   favorito,
   variante,
+  faviconPequeno = false,
 }: {
   favorito: Favorito;
   variante: VarianteImagen;
+  /** Favicon a 24 px en lugar de 32 px (mosaicos diminutos). */
+  faviconPequeno?: boolean;
 }) {
   const [sinFavicon, setSinFavicon] = useState(false);
   const imagenPropia = useImagenPrivada(favorito.imagen);
@@ -90,13 +97,18 @@ export function ImagenFavorito({
         loading="lazy"
         width={32}
         height={32}
-        className={clases.favicon || undefined}
+        className={variante === "mosaico" && faviconPequeno ? "h-6 w-6 object-contain" : clases.favicon}
         onError={() => setSinFavicon(true)}
       />
     );
   }
+  const tono = tonoDe(dominio);
   return (
-    <span aria-hidden className={clases.inicial}>
+    <span
+      aria-hidden
+      className={`flex h-full w-full items-center justify-center ${clases.inicial}`}
+      style={{ backgroundColor: `var(--mono-${tono})`, color: "var(--mono-fg)" }}
+    >
       {inicial(favorito.titulo)}
     </span>
   );

@@ -3,6 +3,9 @@ import type { EntradaFeed, Feed } from "../hooks/useFeeds.js";
 import { dominioDe } from "./ImagenFavorito.js";
 import { leerApertura, type Apertura } from "./MosaicoFavorito.js";
 import { fechaRelativa } from "../lib/feeds.js";
+import { IconoChevron } from "./Iconos.js";
+import { Boton } from "./ui/Boton.js";
+import { CLASE_TARJETA } from "./ui/Tarjeta.js";
 
 function FilaEntrada({
   entrada,
@@ -57,7 +60,7 @@ export function SeccionFeed({
   const idPanel = `feed-${feed.id}`;
 
   return (
-    <section aria-label={feed.titulo} className="rounded border border-line p-4">
+    <section aria-label={feed.titulo} className={CLASE_TARJETA}>
       <button
         type="button"
         onClick={onAlternar}
@@ -65,16 +68,16 @@ export function SeccionFeed({
         aria-controls={idPanel}
         className="flex min-h-[44px] w-full items-center gap-2 text-left"
       >
-        <span className={`inline-block transition-transform ${abierta ? "" : "-rotate-90"}`}>
-          ▾
-        </span>
+        <IconoChevron
+          className={`shrink-0 text-muted transition-transform ${abierta ? "" : "-rotate-90"}`}
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-bold">{feed.titulo}</span>
           <span className="block truncate text-xs text-muted">
             {textoActualizacion(feed)} · {textoPublicaciones(feed.entradas.length)}
           </span>
         </span>
-        {feed.error && <span className="shrink-0 text-xs text-ochre-600">Error</span>}
+        {feed.error && <span className="shrink-0 text-xs font-semibold text-danger-text">Error</span>}
       </button>
 
       {abierta && (
@@ -82,7 +85,7 @@ export function SeccionFeed({
           {feed.error && (
             <p
               role="status"
-              className="mb-2 rounded border border-ochre-600/40 bg-ochre-600/10 px-2 py-1 text-sm text-ochre-600"
+              className="mb-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger-text"
             >
               No se pudo actualizar: {feed.error}. Se muestra la última copia.
             </p>
@@ -97,13 +100,9 @@ export function SeccionFeed({
                 ))}
               </ul>
               {feed.entradas.length > 10 && (
-                <button
-                  type="button"
-                  onClick={() => setVerTodas((valor) => !valor)}
-                  className="mt-2 min-h-[44px] w-full rounded border border-line px-3 text-sm text-soft"
-                >
+                <Boton onClick={() => setVerTodas((valor) => !valor)} className="mt-2 w-full">
                   {verTodas ? "Ver menos" : "Ver las 30"}
-                </button>
+                </Boton>
               )}
             </>
           )}

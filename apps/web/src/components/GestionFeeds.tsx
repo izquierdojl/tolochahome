@@ -8,6 +8,11 @@ import {
   useFeedsResumen,
 } from "../hooks/useFeeds.js";
 import { IconoPapelera } from "./Iconos.js";
+import { BotonIcono } from "./ui/BotonIcono.js";
+import { Boton } from "./ui/Boton.js";
+import { Campo, Selector } from "./ui/Campo.js";
+import { Alerta } from "./ui/Alerta.js";
+import { CLASE_TARJETA } from "./ui/Tarjeta.js";
 
 export function GestionFeeds() {
   const feeds = useFeedsResumen();
@@ -65,47 +70,39 @@ export function GestionFeeds() {
   const lista = feeds.data?.feeds ?? [];
 
   return (
-    <section className="space-y-3 rounded border border-line p-4">
+    <section className={`space-y-3 ${CLASE_TARJETA}`}>
       <h2 className="font-bold">Feeds</h2>
       <p className="text-sm text-muted">
         Añade canales RSS/Atom por la URL del feed o por la URL del sitio; si es una
         página, se buscará el feed automáticamente.
       </p>
       <form onSubmit={anadir} className="flex flex-wrap items-center gap-2">
-        <input
+        <Campo
           type="text"
           inputMode="url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://ejemplo.com/feed"
           aria-label="URL del feed"
-          className="min-h-[44px] min-w-48 flex-1 rounded border border-line bg-surface px-2 text-sm"
+          className="min-w-48 flex-1"
         />
-        <button
-          type="submit"
-          disabled={crear.isPending || !url.trim()}
-          className="min-h-[44px] rounded border border-line px-3 text-sm text-soft disabled:opacity-50"
-        >
+        <Boton type="submit" disabled={crear.isPending || !url.trim()}>
           {crear.isPending ? "Añadiendo…" : "Añadir"}
-        </button>
+        </Boton>
       </form>
       {aviso && (
         <p role="status" className="text-sm text-brand">
           {aviso}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta>{error}</Alerta>}
       <label className="block text-sm text-soft">
         Actualización automática
-        <select
+        <Selector
           value={intervalo}
           onChange={(e) => cambiarIntervalo(Number(e.target.value))}
           disabled={ajustes.isPending || feeds.isPending}
-          className="mt-1 min-h-[44px] w-full rounded border border-line bg-surface px-2 text-sm"
+          className="mt-1 w-full"
         >
           {!OPCIONES_INTERVALO.some((opcion) => opcion.valor === intervalo) && (
             <option value={intervalo}>{textoIntervalo(intervalo)}</option>
@@ -115,13 +112,13 @@ export function GestionFeeds() {
               {opcion.etiqueta}
             </option>
           ))}
-        </select>
+        </Selector>
       </label>
       {feeds.isPending && <p className="text-sm text-muted">Cargando canales…</p>}
       {feeds.isError && (
-        <p role="alert" className="text-sm text-ochre-600">
+        <Alerta>
           {esApiError(feeds.error) ? feeds.error.mensaje : "No se pudieron cargar los canales."}
-        </p>
+        </Alerta>
       )}
       {!feeds.isPending && !feeds.isError && lista.length === 0 && (
         <p className="text-sm text-muted">Aún no sigues ningún canal.</p>
@@ -131,7 +128,7 @@ export function GestionFeeds() {
           {lista.map((feed) => (
             <li
               key={feed.id}
-              className="flex flex-wrap items-center gap-2 rounded border border-line px-2 py-1"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-1"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{feed.titulo}</span>
@@ -139,19 +136,17 @@ export function GestionFeeds() {
                   {feed.url}
                 </span>
                 {feed.error && (
-                  <span className="block text-xs text-ochre-600">Error: {feed.error}</span>
+                  <span className="block text-xs text-danger-text">Error: {feed.error}</span>
                 )}
               </span>
-              <button
-                type="button"
+              <BotonIcono
                 onClick={() => eliminar(feed.id, feed.titulo)}
                 disabled={borrar.isPending}
                 title={`Borrar ${feed.titulo}`}
                 aria-label={`Borrar ${feed.titulo}`}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted disabled:opacity-50"
               >
                 <IconoPapelera />
-              </button>
+              </BotonIcono>
             </li>
           ))}
         </ul>

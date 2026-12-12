@@ -10,6 +10,7 @@ import {
 } from "../hooks/useBusqueda.js";
 import {
   IconoBajar,
+  IconoEstrella,
   IconoGuardar,
   IconoLapiz,
   IconoMas,
@@ -17,6 +18,10 @@ import {
   IconoSubir,
   IconoX,
 } from "../components/Iconos.js";
+import { BotonIcono } from "./ui/BotonIcono.js";
+import { Campo } from "./ui/Campo.js";
+import { Alerta } from "./ui/Alerta.js";
+import { CLASE_TARJETA } from "./ui/Tarjeta.js";
 
 function FormularioMotor({
   inicial,
@@ -55,66 +60,51 @@ function FormularioMotor({
 
   return (
     <form onSubmit={guardar} className="flex flex-wrap items-center gap-2">
-      <input
+      <Campo
         value={nombre}
         onChange={(e) => setNombre(e.target.value)}
         placeholder="Nombre"
         maxLength={60}
         required
         aria-label="Nombre del buscador"
-        className="min-w-28 min-h-[44px] flex-1 rounded border border-line bg-surface px-2 py-1 text-sm"
+        className="min-w-28 flex-1"
       />
-      <input
+      <Campo
         value={alias}
         onChange={(e) => setAlias(e.target.value)}
         placeholder="alias"
         maxLength={12}
         required
         aria-label="Alias (atajo)"
-        className="w-24 rounded border border-line bg-surface px-2 py-1 text-sm min-h-[44px]"
+        className="w-24"
       />
-      <input
+      <Campo
         value={plantilla}
         onChange={(e) => setPlantilla(e.target.value)}
         placeholder="https://…?q={q}"
         required
         inputMode="url"
         aria-label="Plantilla con {q}"
-        className="min-w-40 min-h-[44px] flex-1 rounded border border-line bg-surface px-2 py-1 text-sm"
+        className="min-w-40 flex-1"
       />
-      <input
+      <Campo
         value={sugerencias}
         onChange={(e) => setSugerencias(e.target.value)}
         placeholder="Sugerencias (opcional)"
         aria-label="URL de sugerencias con {q} (opcional)"
-        className="min-w-40 min-h-[44px] flex-1 rounded border border-line bg-surface px-2 py-1 text-sm"
+        className="min-w-40 flex-1"
       />
       <label className="flex min-h-[44px] items-center gap-1 text-sm text-soft">
         <input type="checkbox" checked={defecto} onChange={(e) => setDefecto(e.target.checked)} />
         Por defecto
       </label>
-      <button
-        type="submit"
-        title={inicial ? "Guardar" : "Añadir"}
-        aria-label={inicial ? "Guardar" : "Añadir"}
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center font-bold text-brand"
-      >
+      <BotonIcono type="submit" aria-label={inicial ? "Guardar" : "Añadir"} tono="marca">
         {inicial ? <IconoGuardar /> : <IconoMas />}
-      </button>
-      <button
-        type="button"
-        onClick={onHecho}
-        title="Cancelar"
-        aria-label="Cancelar"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
-      >
+      </BotonIcono>
+      <BotonIcono onClick={onHecho} aria-label="Cancelar">
         <IconoX />
-      </button>
-      {error && (
-        <p role="alert" className="w-full text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      </BotonIcono>
+      {error && <Alerta className="w-full">{error}</Alerta>}
     </form>
   );
 }
@@ -139,22 +129,18 @@ export function GestionMotores() {
   }
 
   return (
-    <section aria-label="Buscadores" className="space-y-3 rounded border border-line p-4">
+    <section aria-label="Buscadores" className={`space-y-3 ${CLASE_TARJETA}`}>
       <h2 className="text-lg font-bold">Buscadores</h2>
       <p className="text-sm text-muted">
         Usa el alias + espacio al inicio (`g …`, `w …`) para buscar con otro motor sin cambiar el activo.
       </p>
-      {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta>{error}</Alerta>}
       <ul className="space-y-2">
         {motores.data?.map((m, i, lista) => (
-          <li key={m.id} className="flex min-h-[44px] items-center gap-1 rounded border border-line px-2 py-1">
+          <li key={m.id} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-line px-2 py-1">
             <span
               aria-hidden
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line text-sm font-bold"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-soft text-sm font-bold text-soft"
             >
               {m.nombre.trim().charAt(0).toUpperCase() || "?"}
             </span>
@@ -164,55 +150,48 @@ export function GestionMotores() {
             </span>
             {editando === m.id ? null : (
               <>
-                <button
-                  type="button"
+                <BotonIcono
                   disabled={i === 0}
                   onClick={() => editar.mutate({ id: m.id, orden: m.orden - 1 })}
                   title="Subir"
                   aria-label={`Subir ${m.nombre}`}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft disabled:opacity-30"
+                  tono="suave"
                 >
                   <IconoSubir />
-                </button>
-                <button
-                  type="button"
+                </BotonIcono>
+                <BotonIcono
                   disabled={i === lista.length - 1}
                   onClick={() => editar.mutate({ id: m.id, orden: m.orden + 1 })}
                   title="Bajar"
                   aria-label={`Bajar ${m.nombre}`}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft disabled:opacity-30"
+                  tono="suave"
                 >
                   <IconoBajar />
-                </button>
+                </BotonIcono>
                 {!m.porDefecto && (
-                  <button
-                    type="button"
+                  <BotonIcono
                     onClick={() => editar.mutate({ id: m.id, porDefecto: true })}
                     title="Marcar por defecto"
                     aria-label={`Marcar ${m.nombre} por defecto`}
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-muted"
                   >
-                    ☆
-                  </button>
+                    <IconoEstrella />
+                  </BotonIcono>
                 )}
-                <button
-                  type="button"
+                <BotonIcono
                   onClick={() => setEditando(m.id)}
                   title={`Editar ${m.nombre}`}
                   aria-label={`Editar ${m.nombre}`}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft"
+                  tono="suave"
                 >
                   <IconoLapiz />
-                </button>
-                <button
-                  type="button"
+                </BotonIcono>
+                <BotonIcono
                   onClick={() => confirmarBorrado(m)}
                   title={`Borrar ${m.nombre}`}
                   aria-label={`Borrar ${m.nombre}`}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
                 >
                   <IconoPapelera />
-                </button>
+                </BotonIcono>
               </>
             )}
           </li>
@@ -231,7 +210,7 @@ export function GestionMotores() {
           <button
             type="button"
             onClick={() => setAniadiendo(true)}
-            className="flex min-h-[44px] items-center gap-1 text-sm text-brand"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-sm text-brand transition-colors hover:bg-surface-soft"
           >
             <IconoMas /> Añadir buscador
           </button>
