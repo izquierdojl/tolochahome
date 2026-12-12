@@ -1,6 +1,7 @@
 import { claveIcono, condicion, formatearPrecipitacion } from "../lib/tiempo.js";
 import type { TiempoCiudad } from "../hooks/useTiempo.js";
 import { IconoTiempo } from "./Iconos.js";
+import { Selector } from "./ui/Campo.js";
 
 export interface PanelTiempoProps {
   tiempo: TiempoCiudad[];
@@ -64,11 +65,11 @@ export function PanelTiempo({
       </div>
       <label className="block text-soft">
         Ciudad
-        <select
+        <Selector
           value={ciudad.id}
           onChange={(e) => onCambiarCiudad(e.target.value)}
           disabled={cambiando}
-          className="mt-1 min-h-[44px] w-full rounded border border-line bg-surface px-2 text-sm"
+          className="mt-1 w-full"
         >
           {tiempo.map((t) => (
             <option key={t.ciudad.id} value={t.ciudad.id}>
@@ -76,7 +77,7 @@ export function PanelTiempo({
               {t.ciudad.porDefecto ? " (por defecto)" : ""}
             </option>
           ))}
-        </select>
+        </Selector>
       </label>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
         <div className="flex justify-between">

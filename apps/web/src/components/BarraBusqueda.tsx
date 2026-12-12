@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { leerApertura } from "./MosaicoFavorito.js";
 import { pedirSugerencias, type Motor } from "../hooks/useBusqueda.js";
+import { CLASE_CAMPO } from "./ui/Campo.js";
 
 /** Extrae `alias + resto` si el inicio coincide con un motor conocido. */
 export function resolverAlias(
@@ -119,7 +120,7 @@ export function BarraBusqueda({ motores }: { motores: Motor[] }) {
           onChange={(e) => setMotorId(e.target.value)}
           aria-label="Elegir buscador"
           title={`Buscador: ${motor.nombre} (${motor.alias})`}
-          className="min-h-[44px] w-32 shrink-0 rounded border border-line bg-surface-raised px-2 text-sm text-soft"
+          className={`${CLASE_CAMPO} w-32 shrink-0`}
         >
           {motores.map((m) => (
             <option key={m.id} value={m.id}>
@@ -139,14 +140,14 @@ export function BarraBusqueda({ motores }: { motores: Motor[] }) {
           role="combobox"
           aria-autocomplete="list"
           autoComplete="off"
-          className="w-full min-w-0 flex-1 rounded border border-line bg-surface px-4 py-3 min-h-[44px]"
+          className={`${CLASE_CAMPO} w-full min-w-0 flex-1`}
         />
       </form>
       {abierta && (
         <ul
           id="sugerencias-busqueda"
           role="listbox"
-          className="absolute z-10 mt-1 w-full overflow-hidden rounded border border-line bg-surface-raised"
+          className="aparecer absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface-raised shadow-md"
         >
           {sugerencias.map((s, i) => (
             <li key={`${s}-${i}`} role="option" aria-selected={i === indice}>
@@ -158,7 +159,7 @@ export function BarraBusqueda({ motores }: { motores: Motor[] }) {
                   buscar(s, motorEfectivo());
                 }}
                 onMouseEnter={() => setIndice(i)}
-                className={`block w-full truncate px-4 py-2 text-left min-h-[44px] ${i === indice ? "bg-surface text-brand" : "text-soft"}`}
+                className={`block w-full truncate px-4 py-2 text-left min-h-[44px] ${i === indice ? "bg-surface-soft text-brand" : "text-soft"}`}
               >
                 {s}
               </button>

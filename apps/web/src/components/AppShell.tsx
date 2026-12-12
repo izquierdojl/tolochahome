@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSesion } from "../hooks/useSesion.js";
 import { useTiempo } from "../hooks/useTiempo.js";
 import { useCita } from "../hooks/useCita.js";
 import { useEditarCiudad } from "../hooks/useCiudades.js";
+import { usePopover } from "../hooks/usePopover.js";
 import { useAuthStore } from "../stores/auth.js";
 import { aplicarTema, leerTema, type Tema } from "../lib/tema.js";
 import { condicion, claveIcono } from "../lib/tiempo.js";
 import { PanelTiempo } from "./PanelTiempo.js";
 import { PanelCita } from "./PanelCita.js";
+import { BotonIcono, claseIcono } from "./ui/BotonIcono.js";
 import {
   IconoAuto,
   IconoCita,
@@ -31,14 +33,12 @@ const ICONO_TEMA = {
   dark: { icono: <IconoLuna />, etiqueta: "Tema oscuro" },
 } as const;
 
-function claseEnlace(activo: boolean): string {
-  return `flex min-h-[44px] min-w-[44px] items-center justify-center rounded ${
-    activo ? "text-brand" : "text-muted"
-  }`;
-}
+/** Clases de los paneles emergentes anclados a la cabecera. */
+const CLASE_PANEL =
+  "aparecer absolute top-full z-30 mt-1 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface-raised p-3 shadow-md";
 
 function claseFila(activo: boolean): string {
-  return `flex min-h-[44px] w-full items-center gap-3 rounded px-3 text-left ${
+  return `flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-soft ${
     activo ? "font-bold text-brand" : "text-soft"
   }`;
 }
@@ -48,21 +48,19 @@ export function AppShell() {
   const salir = useAuthStore((s) => s.salir);
   const navegar = useNavigate();
   const [tema, setTema] = useState<Tema>(() => leerTema());
-  const [menuAbierto, setMenuAbierto] = useState(false);
-  const botonMenu = useRef<HTMLButtonElement>(null);
-  const panelMenu = useRef<HTMLDivElement>(null);
-  const [tiempoAbierto, setTiempoAbierto] = useState(false);
-  const botonTiempo = useRef<HTMLButtonElement>(null);
-  const panelTiempo = useRef<HTMLDivElement>(null);
-  const [citaAbierta, setCitaAbierta] = useState(false);
-  const botonCita = useRef<HTMLButtonElement>(null);
-  const panelCita = useRef<HTMLDivElement>(null);
+  const menu = usePopover();
+  const panelTiempo = usePopover();
+  const panelCita = usePopover();
   const cita = useCita().data;
   const tiempo = useTiempo();
   const editarCiudad = useEditarCiudad();
   const listaTiempo = tiempo.data ?? [];
   const tiempoPorDefecto = listaTiempo.find((t) => t.ciudad.porDefecto) ?? listaTiempo[0];
   const autenticada = estado === "autenticada";
+  const tiempoAbierto = panelTiempo.abierto;
+  const citaAbierta = panelCita.abierto;
+  const cerrarTiempo = panelTiempo.cerrar;
+  const cerrarCita = panelCita.cerrar;
 
   function siguienteTema() {
     const siguiente = ORDEN_TEMAS[(ORDEN_TEMAS.indexOf(tema) + 1) % ORDEN_TEMAS.length];
@@ -70,103 +68,31 @@ export function AppShell() {
     aplicarTema(siguiente);
   }
 
-  function cerrarMenu(devolverFoco: boolean) {
-    setMenuAbierto(false);
-    if (devolverFoco) botonMenu.current?.focus();
-  }
-
-  function cerrarTiempo(devolverFoco: boolean) {
-    setTiempoAbierto(false);
-    if (devolverFoco) botonTiempo.current?.focus();
-  }
+  useEffect(() => {
+    if (!tiempoPorDefecto && tiempoAbierto) cerrarTiempo(false);
+  }, [tiempoPorDefecto, tiempoAbierto, cerrarTiempo]);
 
   useEffect(() => {
-    if (!menuAbierto) return;
-    function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape") cerrarMenu(true);
-    }
-    function fuera(e: MouseEvent) {
-      const objetivo = e.target as Node;
-      if (!panelMenu.current?.contains(objetivo) && !botonMenu.current?.contains(objetivo)) {
-        cerrarMenu(false);
-      }
-    }
-    document.addEventListener("keydown", tecla);
-    document.addEventListener("mousedown", fuera);
-    return () => {
-      document.removeEventListener("keydown", tecla);
-      document.removeEventListener("mousedown", fuera);
-    };
-  }, [menuAbierto]);
-
-  useEffect(() => {
-    if (!tiempoAbierto) return;
-    function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape") cerrarTiempo(true);
-    }
-    function fuera(e: MouseEvent) {
-      const objetivo = e.target as Node;
-      if (!panelTiempo.current?.contains(objetivo) && !botonTiempo.current?.contains(objetivo)) {
-        cerrarTiempo(false);
-      }
-    }
-    document.addEventListener("keydown", tecla);
-    document.addEventListener("mousedown", fuera);
-    return () => {
-      document.removeEventListener("keydown", tecla);
-      document.removeEventListener("mousedown", fuera);
-    };
-  }, [tiempoAbierto]);
-
-  useEffect(() => {
-    if (!tiempoPorDefecto && tiempoAbierto) setTiempoAbierto(false);
-  }, [tiempoPorDefecto, tiempoAbierto]);
-
-  function cerrarCita(devolverFoco: boolean) {
-    setCitaAbierta(false);
-    if (devolverFoco) botonCita.current?.focus();
-  }
-
-  useEffect(() => {
-    if (!citaAbierta) return;
-    function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape") cerrarCita(true);
-    }
-    function fuera(e: MouseEvent) {
-      const objetivo = e.target as Node;
-      if (!panelCita.current?.contains(objetivo) && !botonCita.current?.contains(objetivo)) {
-        cerrarCita(false);
-      }
-    }
-    document.addEventListener("keydown", tecla);
-    document.addEventListener("mousedown", fuera);
-    return () => {
-      document.removeEventListener("keydown", tecla);
-      document.removeEventListener("mousedown", fuera);
-    };
-  }, [citaAbierta]);
-
-  useEffect(() => {
-    if (!cita && citaAbierta) setCitaAbierta(false);
-  }, [cita, citaAbierta]);
+    if (!cita && citaAbierta) cerrarCita(false);
+  }, [cita, citaAbierta, cerrarCita]);
 
   async function cerrarSesion() {
     await salir();
-    cerrarMenu(false);
+    menu.cerrar(false);
     navegar("/login");
   }
 
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="border-b border-line">
-        <nav aria-label="Principal" className="relative mx-auto flex max-w-3xl items-center gap-1 px-3 py-2 min-[360px]:px-4">
+        <nav aria-label="Principal" className="relative mx-auto flex max-w-5xl items-center gap-1 px-3 py-2 min-[360px]:px-4">
           {tiempoPorDefecto && (
             <button
-              ref={botonTiempo}
+              ref={panelTiempo.refBoton}
               type="button"
               onClick={() => {
-                setTiempoAbierto((v) => !v);
-                setCitaAbierta(false);
+                panelTiempo.setAbierto((v) => !v);
+                panelCita.cerrar(false);
               }}
               aria-expanded={tiempoAbierto}
               aria-controls="panel-tiempo"
@@ -175,7 +101,9 @@ export function AppShell() {
               aria-label={`Tiempo en ${tiempoPorDefecto.ciudad.nombre}: ${condicion(
                 tiempoPorDefecto.datos.actual.codigo,
               )}, ${Math.round(tiempoPorDefecto.datos.actual.temperatura)} grados. Abrir detalle`}
-              className="flex min-h-[44px] items-center gap-1 rounded px-1 text-soft min-[360px]:px-2"
+              className={`flex min-h-[44px] items-center gap-1 rounded-lg px-1 transition-colors hover:bg-surface-soft min-[360px]:px-2 ${
+                tiempoAbierto ? "bg-surface-soft text-brand" : "text-soft hover:text-foreground"
+              }`}
             >
               <IconoTiempo
                 clave={claveIcono(
@@ -185,41 +113,35 @@ export function AppShell() {
                 width={20}
                 height={20}
               />
-              <span className="text-sm">
+              <span className="text-sm tabular-nums">
                 {Math.round(tiempoPorDefecto.datos.actual.temperatura)}°
               </span>
             </button>
           )}
           {cita && (
-            <button
-              ref={botonCita}
-              type="button"
+            <BotonIcono
+              ref={panelCita.refBoton}
               onClick={() => {
-                setCitaAbierta((v) => !v);
-                setTiempoAbierto(false);
+                panelCita.setAbierto((v) => !v);
+                panelTiempo.cerrar(false);
               }}
               aria-expanded={citaAbierta}
               aria-controls="panel-cita"
               aria-haspopup="dialog"
               title="Cita del día"
               aria-label={`Cita del día de ${cita.autor}. Abrir detalle`}
-              className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded ${
-                citaAbierta ? "text-brand" : "text-soft"
-              }`}
+              tono={citaAbierta ? "marca" : "suave"}
+              className={citaAbierta ? "bg-surface-soft" : ""}
             >
               <IconoCita width={22} height={22} />
-            </button>
+            </BotonIcono>
           )}
           {autenticada && (
             <NavLink
               to="/feeds"
               title="Feeds"
               aria-label="Feeds"
-              className={({ isActive }) =>
-                `flex min-h-[44px] min-w-[44px] items-center justify-center rounded ${
-                  isActive ? "text-brand" : "text-soft"
-                }`
-              }
+              className={({ isActive }) => claseIcono(isActive, "suave")}
             >
               <IconoFeeds />
             </NavLink>
@@ -231,7 +153,7 @@ export function AppShell() {
             to="/"
             title="TolochaHome"
             aria-label="TolochaHome (inicio)"
-            className="flex items-center gap-2 md:absolute md:left-1/2 md:-translate-x-1/2"
+            className="flex items-center gap-2 rounded-lg md:absolute md:left-1/2 md:-translate-x-1/2"
           >
             <img src="/logo.svg" alt="" width={28} height={28} className="rounded" />
             <span className="hidden text-lg font-semibold tracking-tight min-[480px]:inline">
@@ -240,28 +162,25 @@ export function AppShell() {
           </Link>
           <span className="flex-1" />
           {autenticada && (
-            <NavLink
-              to="/gestion"
-              title="Gestionar"
-              aria-label="Gestionar grupos y favoritos"
-              className={({ isActive }) =>
-                `hidden min-h-[44px] min-w-[44px] items-center justify-center rounded sm:flex ${
-                  isActive ? "text-brand" : "text-muted"
-                }`
-              }
-            >
-              <IconoGestion />
-            </NavLink>
+            <span className="hidden sm:flex">
+              <NavLink
+                to="/gestion"
+                title="Gestionar"
+                aria-label="Gestionar grupos y favoritos"
+                className={({ isActive }) => claseIcono(isActive)}
+              >
+                <IconoGestion />
+              </NavLink>
+            </span>
           )}
-          <button
-            type="button"
+          <BotonIcono
             onClick={siguienteTema}
             title={ICONO_TEMA[tema].etiqueta}
             aria-label={`${ICONO_TEMA[tema].etiqueta} (pulsa para cambiar)`}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-soft"
+            tono="suave"
           >
             {ICONO_TEMA[tema].icono}
-          </button>
+          </BotonIcono>
           <span className="hidden items-center gap-1 sm:flex">
             {autenticada && (
               <>
@@ -269,7 +188,7 @@ export function AppShell() {
                   to="/config"
                   title="Configuración"
                   aria-label="Configuración"
-                  className={({ isActive }) => claseEnlace(isActive)}
+                  className={({ isActive }) => claseIcono(isActive)}
                 >
                   <IconoConfig />
                 </NavLink>
@@ -277,88 +196,81 @@ export function AppShell() {
                   to="/perfil"
                   title="Usuario"
                   aria-label="Usuario"
-                  className={({ isActive }) => claseEnlace(isActive)}
+                  className={({ isActive }) => claseIcono(isActive)}
                 >
                   <IconoUsuario />
                 </NavLink>
-                <button
-                  type="button"
-                  onClick={cerrarSesion}
-                  title="Cerrar sesión"
-                  aria-label="Cerrar sesión"
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted"
-                >
+                <BotonIcono onClick={cerrarSesion} aria-label="Cerrar sesión">
                   <IconoSalir />
-                </button>
+                </BotonIcono>
               </>
             )}
             <NavLink
               to="/acerca-de"
               title="Acerca de"
               aria-label="Acerca de"
-              className={({ isActive }) => claseEnlace(isActive)}
+              className={({ isActive }) => claseIcono(isActive)}
             >
               <IconoInfo />
             </NavLink>
             {!autenticada && estado !== "cargando" && (
-              <Link to="/login" className="ml-2 font-bold text-brand">
+              <Link
+                to="/login"
+                className="ml-2 inline-flex min-h-[44px] items-center rounded-lg px-3 font-bold text-brand transition-colors hover:bg-surface-soft"
+              >
                 Entrar
               </Link>
             )}
           </span>
-          <button
-            ref={botonMenu}
-            type="button"
-            onClick={() => (menuAbierto ? cerrarMenu(false) : setMenuAbierto(true))}
-            aria-expanded={menuAbierto}
+          <BotonIcono
+            ref={menu.refBoton}
+            onClick={() => (menu.abierto ? menu.cerrar(false) : menu.setAbierto(true))}
+            aria-expanded={menu.abierto}
             aria-controls="menu-navegacion"
             title="Menú"
             aria-label="Menú de navegación"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-soft sm:hidden"
+            tono="suave"
+            className="sm:hidden"
           >
             <IconoMenu />
-          </button>
-          {menuAbierto && (
+          </BotonIcono>
+          {menu.abierto && (
             <div
-              ref={panelMenu}
+              ref={menu.refPanel}
               id="menu-navegacion"
-              className="absolute inset-x-4 top-full z-20 space-y-1 rounded border border-line bg-surface-raised p-2 shadow-lg sm:hidden"
+              className="aparecer absolute inset-x-4 top-full z-20 mt-1 space-y-1 rounded-xl border border-line bg-surface-raised p-2 shadow-md sm:hidden"
             >
               {autenticada && (
                 <>
                   <NavLink
                     to="/gestion"
-                    onClick={() => cerrarMenu(false)}
+                    onClick={() => menu.cerrar(false)}
                     className={({ isActive }) => claseFila(isActive)}
                   >
                     <IconoGestion /> Gestionar
                   </NavLink>
                   <NavLink
                     to="/config"
-                    onClick={() => cerrarMenu(false)}
+                    onClick={() => menu.cerrar(false)}
                     className={({ isActive }) => claseFila(isActive)}
                   >
                     <IconoConfig /> Configuración
                   </NavLink>
                   <NavLink
                     to="/perfil"
-                    onClick={() => cerrarMenu(false)}
+                    onClick={() => menu.cerrar(false)}
                     className={({ isActive }) => claseFila(isActive)}
                   >
                     <IconoUsuario /> Usuario
                   </NavLink>
-                  <button
-                    type="button"
-                    onClick={cerrarSesion}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded px-3 text-left text-soft"
-                  >
+                  <button type="button" onClick={cerrarSesion} className={claseFila(false)}>
                     <IconoSalir /> Cerrar sesión
                   </button>
                 </>
               )}
               <NavLink
                 to="/acerca-de"
-                onClick={() => cerrarMenu(false)}
+                onClick={() => menu.cerrar(false)}
                 className={({ isActive }) => claseFila(isActive)}
               >
                 <IconoInfo /> Acerca de
@@ -366,8 +278,8 @@ export function AppShell() {
               {!autenticada && estado !== "cargando" && (
                 <NavLink
                   to="/login"
-                  onClick={() => cerrarMenu(false)}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded px-3 text-left font-bold text-brand"
+                  onClick={() => menu.cerrar(false)}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left font-bold text-brand transition-colors hover:bg-surface-soft"
                 >
                   Entrar
                 </NavLink>
@@ -376,22 +288,22 @@ export function AppShell() {
           )}
           {citaAbierta && cita && (
             <div
-              ref={panelCita}
+              ref={panelCita.refPanel}
               id="panel-cita"
               role="dialog"
               aria-label="Cita del día"
-              className="absolute left-4 top-full z-30 w-80 max-w-[calc(100vw-2rem)] rounded border border-line bg-surface-raised p-3 shadow-lg"
+              className={`${CLASE_PANEL} left-4 w-80`}
             >
               <PanelCita cita={cita} />
             </div>
           )}
           {tiempoAbierto && tiempoPorDefecto && (
             <div
-              ref={panelTiempo}
+              ref={panelTiempo.refPanel}
               id="panel-tiempo"
               role="dialog"
               aria-label="Detalle del tiempo"
-              className="absolute left-4 top-full z-30 w-72 max-w-[calc(100vw-2rem)] rounded border border-line bg-surface-raised p-3 shadow-lg"
+              className={`${CLASE_PANEL} left-4 w-72`}
             >
               <PanelTiempo
                 tiempo={listaTiempo}
@@ -403,7 +315,7 @@ export function AppShell() {
           )}
         </nav>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <Outlet />
       </main>
     </div>

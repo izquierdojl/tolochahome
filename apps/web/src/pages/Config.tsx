@@ -5,6 +5,9 @@ import { useAuthStore } from "../stores/auth.js";
 import { IconoConfig } from "../components/Iconos.js";
 import { GestionCiudades } from "../components/GestionCiudades.js";
 import { GestionFeeds } from "../components/GestionFeeds.js";
+import { Boton } from "../components/ui/Boton.js";
+import { Alerta } from "../components/ui/Alerta.js";
+import { CLASE_TARJETA } from "../components/ui/Tarjeta.js";
 import { leerApertura, leerTamano, guardarTamano, leerModo, guardarModo, leerDisposicion, guardarDisposicion, TAMANOS_ENLACE, type Apertura, type TamanoEnlace, type ModoEnlace, type DisposicionGrupos } from "../components/MosaicoFavorito.js";
 
 interface Salud {
@@ -76,7 +79,7 @@ function Intercambio() {
   }
 
   return (
-    <section className="space-y-3 rounded border border-line p-4">
+    <section className={`space-y-3 ${CLASE_TARJETA}`}>
       <h2 className="font-bold">Importar / exportar</h2>
       <label className="block text-sm text-soft">
         Importar Netscape HTML o JSON propio (hasta 5 MB)
@@ -85,7 +88,7 @@ function Intercambio() {
           accept=".html,.htm,.json,text/html,application/json"
           onChange={(e) => importar(e.target.files)}
           disabled={ocupada}
-          className="mt-1 block w-full text-sm"
+          className="mt-1 block w-full text-sm file:mr-3 file:min-h-[44px] file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:text-soft hover:file:bg-surface-soft"
         />
       </label>
       {ocupada && <p className="text-sm text-muted">Importando…</p>}
@@ -96,25 +99,15 @@ function Intercambio() {
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
+        <Alerta>{error}</Alerta>
       )}
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => exportar("html")}
-          className="min-h-[44px] flex-1 rounded border border-line px-3 text-sm text-soft"
-        >
+        <Boton onClick={() => exportar("html")} className="flex-1">
           Exportar HTML
-        </button>
-        <button
-          type="button"
-          onClick={() => exportar("json")}
-          className="min-h-[44px] flex-1 rounded border border-line px-3 text-sm text-soft"
-        >
+        </Boton>
+        <Boton onClick={() => exportar("json")} className="flex-1">
           Exportar JSON
-        </button>
+        </Boton>
       </div>
     </section>
   );
@@ -155,7 +148,7 @@ export function Config() {
       <h1 className="flex items-center gap-2 text-2xl font-bold">
         <IconoConfig /> Configuración
       </h1>
-      <section className="space-y-2 rounded border border-line p-4">
+      <section className={`space-y-2 ${CLASE_TARJETA}`}>
         <h2 className="font-bold">Apertura de enlaces</h2>
         <div className="flex gap-2">
           {(["nueva", "misma"] as Apertura[]).map((v) => (
@@ -164,8 +157,10 @@ export function Config() {
               type="button"
               aria-pressed={apertura === v}
               onClick={() => cambiarApertura(v)}
-              className={`min-h-[44px] flex-1 rounded border px-3 ${
-                apertura === v ? "border-brand font-bold text-brand" : "border-line text-muted"
+              className={`min-h-[44px] flex-1 rounded-lg border px-3 transition-colors ${
+                apertura === v
+                  ? "border-brand bg-surface-soft font-bold text-brand"
+                  : "border-line text-muted hover:bg-surface-soft hover:text-foreground"
               }`}
             >
               {v === "nueva" ? "Nueva pestaña" : "Misma pestaña"}
@@ -173,7 +168,7 @@ export function Config() {
           ))}
         </div>
       </section>
-      <section className="space-y-2 rounded border border-line p-4">
+      <section className={`space-y-2 ${CLASE_TARJETA}`}>
         <h2 className="font-bold">Tamaño de enlaces</h2>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Tamaño de enlaces">
           {TAMANOS_ENLACE.map((t) => (
@@ -182,8 +177,10 @@ export function Config() {
               type="button"
               aria-pressed={tamano === t.valor}
               onClick={() => cambiarTamano(t.valor)}
-              className={`min-h-[44px] flex-1 rounded border px-3 text-sm whitespace-nowrap ${
-                tamano === t.valor ? "border-brand font-bold text-brand" : "border-line text-muted"
+              className={`min-h-[44px] flex-1 rounded-lg border px-3 transition-colors text-sm whitespace-nowrap ${
+                tamano === t.valor
+                  ? "border-brand bg-surface-soft font-bold text-brand"
+                  : "border-line text-muted hover:bg-surface-soft hover:text-foreground"
               }`}
             >
               {t.etiqueta}
@@ -191,7 +188,7 @@ export function Config() {
           ))}
         </div>
       </section>
-      <section className="space-y-2 rounded border border-line p-4">
+      <section className={`space-y-2 ${CLASE_TARJETA}`}>
         <h2 className="font-bold">Presentación de enlaces</h2>
         <div className="flex gap-2" role="group" aria-label="Presentación de enlaces">
           {(["carpetas", "listas"] as ModoEnlace[]).map((v) => (
@@ -200,8 +197,10 @@ export function Config() {
               type="button"
               aria-pressed={modo === v}
               onClick={() => cambiarModo(v)}
-              className={`min-h-[44px] flex-1 rounded border px-3 ${
-                modo === v ? "border-brand font-bold text-brand" : "border-line text-muted"
+              className={`min-h-[44px] flex-1 rounded-lg border px-3 transition-colors ${
+                modo === v
+                  ? "border-brand bg-surface-soft font-bold text-brand"
+                  : "border-line text-muted hover:bg-surface-soft hover:text-foreground"
               }`}
             >
               {v === "carpetas" ? "Carpetas" : "Listas"}
@@ -209,7 +208,7 @@ export function Config() {
           ))}
         </div>
       </section>
-      <section className="space-y-2 rounded border border-line p-4">
+      <section className={`space-y-2 ${CLASE_TARJETA}`}>
         <h2 className="font-bold">Disposición de grupos</h2>
         <div className="flex gap-2" role="group" aria-label="Disposición de grupos">
           {(["secciones", "barra"] as DisposicionGrupos[]).map((v) => (
@@ -218,8 +217,10 @@ export function Config() {
               type="button"
               aria-pressed={disposicion === v}
               onClick={() => cambiarDisposicion(v)}
-              className={`min-h-[44px] flex-1 rounded border px-3 ${
-                disposicion === v ? "border-brand font-bold text-brand" : "border-line text-muted"
+              className={`min-h-[44px] flex-1 rounded-lg border px-3 transition-colors ${
+                disposicion === v
+                  ? "border-brand bg-surface-soft font-bold text-brand"
+                  : "border-line text-muted hover:bg-surface-soft hover:text-foreground"
               }`}
             >
               {v === "secciones" ? "Secciones" : "Barra"}
@@ -233,7 +234,7 @@ export function Config() {
       </section>
       <GestionCiudades />
       <GestionFeeds />
-      <section className="space-y-2 rounded border border-line p-4">
+      <section className={`space-y-2 ${CLASE_TARJETA}`}>
         <h2 className="font-bold">Registro</h2>
         <p className="text-sm text-muted">
           {salud.data === undefined

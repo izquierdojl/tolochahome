@@ -2,9 +2,22 @@ import { useState } from "react";
 import type { Grupo } from "../hooks/useGroups.js";
 import type { Favorito } from "../hooks/useBookmarks.js";
 import { useBookmarks, useFrecuentes, useRegistrarVisita } from "../hooks/useBookmarks.js";
-import { MosaicoFavorito, leerApertura, type ModoEnlace, type Apertura } from "../components/MosaicoFavorito.js";
+import {
+  CLASE_REJILLA,
+  MosaicoFavorito,
+  estiloRejilla,
+  leerApertura,
+  leerTamano,
+  type ModoEnlace,
+  type Apertura,
+} from "../components/MosaicoFavorito.js";
 import { ImagenFavorito, dominioDe } from "../components/ImagenFavorito.js";
-import { IconoAbrirTodos } from "./Iconos.js";
+import { IconoAbrirTodos, IconoChevron } from "./Iconos.js";
+import { BotonIcono } from "./ui/BotonIcono.js";
+import { Tarjeta } from "./ui/Tarjeta.js";
+
+/** Máximo de marcadores fantasma por sección mientras carga. */
+const MAX_FANTASMAS = 8;
 
 function FilaFavorito({ favorito, apertura }: { favorito: Favorito; apertura: Apertura }) {
   const registrarVisita = useRegistrarVisita();
@@ -21,14 +34,65 @@ function FilaFavorito({ favorito, apertura }: { favorito: Favorito; apertura: Ap
       href={favorito.url}
       onClick={abrir}
       title={`${favorito.titulo} — ${dominio}`}
-      className="flex min-h-[44px] items-center gap-3 rounded px-2 text-soft"
+      className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 text-soft transition-colors hover:bg-surface-soft hover:text-foreground"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-surface-raised">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-soft">
         <ImagenFavorito favorito={favorito} variante="fila" />
       </span>
       <span className="min-w-0 flex-1 truncate font-medium">{favorito.titulo}</span>
       <span className="truncate text-sm text-muted">{dominio}</span>
     </a>
+  );
+}
+
+/** Marcadores de posición con la forma del contenido mientras carga (ocultos a lectores). */
+function Fantasmas({ cantidad, listas }: { cantidad: number; listas: boolean }) {
+  const unidades = Array.from({ length: cantidad }, (_, i) => i);
+  if (listas) {
+    return (
+      <>
+        {unidades.map((i) => (
+          <div key={i} aria-hidden className="flex min-h-[44px] items-center gap-3 px-2">
+            <span className="h-7 w-7 shrink-0 rounded-md bg-surface-soft motion-safe:animate-pulse" />
+            <span className="h-3 flex-1 rounded bg-surface-soft motion-safe:animate-pulse" />
+          </div>
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {unidades.map((i) => (
+        <div key={i} aria-hidden className="min-w-0 overflow-hidden rounded-xl border border-line">
+          <div className="aspect-[4/3] bg-surface-soft motion-safe:animate-pulse" />
+          <div className="space-y-1.5 px-2 py-2">
+            <div className="mx-auto h-2 w-3/4 rounded bg-surface-soft motion-safe:animate-pulse" />
+            <div className="mx-auto h-2 w-1/2 rounded bg-surface-soft motion-safe:animate-pulse" />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Punto con el color propio del grupo (si lo tiene). */
+export function PuntoColor({ color }: { color: string | null | undefined }) {
+  if (!color) return null;
+  return (
+    <span
+      aria-hidden
+      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+      style={{ backgroundColor: color }}
+    />
+  );
+}
+
+/** Contador discreto en pastilla. */
+function Contador({ total }: { total: number }) {
+  return (
+    <span className="rounded-full bg-surface-soft px-2 py-0.5 text-xs tabular-nums text-muted">
+      {total}
+    </span>
   );
 }
 
@@ -47,49 +111,89 @@ function BotonAbrirTodos({
   const texto = `Abrir los ${grupo.favoritos} enlaces de ${grupo.nombre} en pestañas nuevas`;
 
   return (
-    <button
-      type="button"
+    <BotonIcono
       onClick={onAbrir}
       disabled={!listo}
       title={texto}
       aria-label={texto}
-      className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded px-2 text-sm text-muted disabled:opacity-50"
+      className="gap-2 px-2"
     >
-      <span>({grupo.favoritos})</span>
+      <Contador total={grupo.favoritos} />
       <IconoAbrirTodos width={16} height={16} />
-    </button>
+    </BotonIcono>
   );
 }
 
-/** Cuerpo de una sección: mosaicos o filas en solo lectura, con su estado vacío. */
+/** Cuerpo de una sección: mosaicos o filas en solo lectura, con su carga y su estado vacío. */
 function ListaFavoritos({
   favoritos,
+  pendiente,
+  fantasmas,
   listas,
   apertura,
   vacio,
 }: {
   favoritos: Favorito[] | undefined;
+  pendiente: boolean;
+  fantasmas: number;
   listas: boolean;
   apertura: Apertura;
   vacio: string;
 }) {
+  const [tamano] = useState(() => leerTamano());
+  const cargando = pendiente && !favoritos;
+
   return (
-    <div className={listas ? "mt-2 space-y-0.5" : "mt-3 flex flex-wrap gap-3"}>
-      {favoritos?.map((f) =>
-        listas ? (
-          <FilaFavorito key={f.id} favorito={f} apertura={apertura} />
-        ) : (
-          <MosaicoFavorito
-            key={f.id}
-            favorito={f}
-            apertura={apertura}
-            onEditar={() => undefined}
-            onBorrar={() => undefined}
-            soloLectura
-          />
-        ),
+    <div className="pb-2">
+      {cargando && (
+        <p role="status" className="sr-only">
+          Cargando…
+        </p>
       )}
+      <div
+        className={listas ? "mt-2 space-y-0.5" : `mt-3 ${CLASE_REJILLA}`}
+        style={listas ? undefined : estiloRejilla(tamano)}
+      >
+        {cargando && <Fantasmas cantidad={fantasmas} listas={listas} />}
+        {favoritos?.map((f) =>
+          listas ? (
+            <FilaFavorito key={f.id} favorito={f} apertura={apertura} />
+          ) : (
+            <MosaicoFavorito
+              key={f.id}
+              favorito={f}
+              apertura={apertura}
+              onEditar={() => undefined}
+              onBorrar={() => undefined}
+              soloLectura
+            />
+          ),
+        )}
+      </div>
       {favoritos?.length === 0 && <p className="text-sm text-muted">{vacio}</p>}
+    </div>
+  );
+}
+
+/** Persiana del cuerpo: el margen lateral negativo deja ver sombra y elevación de los mosaicos. */
+function Persiana({
+  barra,
+  plegado,
+  children,
+}: {
+  barra: boolean;
+  plegado: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={
+        barra
+          ? "grid grid-rows-[1fr]"
+          : `grid transition-[grid-template-rows] duration-300 ${plegado ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`
+      }
+    >
+      <div className="-mx-2 overflow-hidden px-2">{children}</div>
     </div>
   );
 }
@@ -133,30 +237,29 @@ export function SeccionGrupo({
   }
 
   return (
-    <section
+    <Tarjeta
       aria-label={grupo.nombre}
       id={barra ? "panel-grupo-activo" : undefined}
       role={barra ? "tabpanel" : undefined}
-      style={{
-        borderLeftColor: grupo.color ?? undefined,
-        borderLeftWidth: grupo.color ? 4 : undefined,
-      }}
-      className="rounded border border-line p-4"
     >
       <div className="flex min-h-[44px] w-full items-center gap-1">
         {barra ? (
           <span className="flex min-h-[44px] flex-1 items-center gap-2">
-            <span className="flex-1 text-lg font-bold">{grupo.nombre}</span>
+            <PuntoColor color={grupo.color} />
+            <span className="flex-1 text-base font-semibold">{grupo.nombre}</span>
           </span>
         ) : (
           <button
             type="button"
             onClick={alternarPlegado}
             aria-expanded={!plegado}
-            className="flex min-h-[44px] flex-1 items-center gap-2 text-left"
+            className="-ml-1 flex min-h-[44px] flex-1 items-center gap-2 rounded-lg pl-1 text-left"
           >
-            <span className={`inline-block transition-transform ${plegado ? "-rotate-90" : ""}`}>▾</span>
-            <span className="flex-1 text-lg font-bold">{grupo.nombre}</span>
+            <IconoChevron
+              className={`shrink-0 text-muted transition-transform ${plegado ? "-rotate-90" : ""}`}
+            />
+            <PuntoColor color={grupo.color} />
+            <span className="flex-1 text-base font-semibold">{grupo.nombre}</span>
           </button>
         )}
         <BotonAbrirTodos grupo={grupo} favoritos={favoritos.data} pendiente={favoritos.isPending} onAbrir={abrirTodos} />
@@ -166,23 +269,17 @@ export function SeccionGrupo({
           {aviso}
         </p>
       )}
-      <div
-        className={
-          barra
-            ? "grid grid-rows-[1fr]"
-            : `grid transition-[grid-template-rows] duration-300 ${plegado ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`
-        }
-      >
-        <div className="overflow-hidden">
-          <ListaFavoritos
-            favoritos={favoritos.data}
-            listas={listas}
-            apertura={apertura}
-            vacio="Sin favoritos todavía."
-          />
-        </div>
-      </div>
-    </section>
+      <Persiana barra={barra} plegado={plegado}>
+        <ListaFavoritos
+          favoritos={favoritos.data}
+          pendiente={favoritos.isPending}
+          fantasmas={Math.min(grupo.favoritos, MAX_FANTASMAS)}
+          listas={listas}
+          apertura={apertura}
+          vacio="Sin favoritos todavía."
+        />
+      </Persiana>
+    </Tarjeta>
   );
 }
 
@@ -205,47 +302,68 @@ export function SeccionFrecuentes({
   const total = frecuentes.data?.length ?? 0;
 
   return (
-    <section
+    <Tarjeta
       aria-label="Frecuentes"
       id={barra ? "panel-grupo-activo" : undefined}
       role={barra ? "tabpanel" : undefined}
-      className="rounded border border-line p-4"
     >
       <div className="flex min-h-[44px] w-full items-center gap-1">
         {barra ? (
           <span className="flex min-h-[44px] flex-1 items-center gap-2">
-            <span className="flex-1 text-lg font-bold">Frecuentes</span>
-            <span className="text-sm text-muted">({total})</span>
+            <span className="flex-1 text-base font-semibold">Frecuentes</span>
+            <Contador total={total} />
           </span>
         ) : (
           <button
             type="button"
             onClick={alternarPlegado}
             aria-expanded={!plegado}
-            className="flex min-h-[44px] flex-1 items-center gap-2 text-left"
+            className="-ml-1 flex min-h-[44px] flex-1 items-center gap-2 rounded-lg pl-1 text-left"
           >
-            <span className={`inline-block transition-transform ${plegado ? "-rotate-90" : ""}`}>▾</span>
-            <span className="flex-1 text-lg font-bold">Frecuentes</span>
-            <span className="text-sm text-muted">({total})</span>
+            <IconoChevron
+              className={`shrink-0 text-muted transition-transform ${plegado ? "-rotate-90" : ""}`}
+            />
+            <span className="flex-1 text-base font-semibold">Frecuentes</span>
+            <Contador total={total} />
           </button>
         )}
       </div>
-      <div
-        className={
-          barra
-            ? "grid grid-rows-[1fr]"
-            : `grid transition-[grid-template-rows] duration-300 ${plegado ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`
-        }
-      >
-        <div className="overflow-hidden">
-          <ListaFavoritos
-            favoritos={frecuentes.data}
-            listas={listas}
-            apertura={apertura}
-            vacio="Aún no hay enlaces frecuentes."
-          />
+      <Persiana barra={barra} plegado={plegado}>
+        <ListaFavoritos
+          favoritos={frecuentes.data}
+          pendiente={frecuentes.isPending}
+          fantasmas={4}
+          listas={listas}
+          apertura={apertura}
+          vacio="Aún no hay enlaces frecuentes."
+        />
+      </Persiana>
+    </Tarjeta>
+  );
+}
+
+/** Sección fantasma mientras se cargan los grupos de la portada. */
+export function SeccionesFantasma({ modo }: { modo: ModoEnlace }) {
+  const [tamano] = useState(() => leerTamano());
+  const listas = modo === "listas";
+  return (
+    <>
+      <p role="status" className="sr-only">
+        Cargando grupos…
+      </p>
+      {[0, 1].map((i) => (
+        <div key={i} aria-hidden className="rounded-xl border border-line bg-surface-raised/60 p-4 shadow-sm">
+          <div className="flex min-h-[44px] items-center">
+            <div className="h-3.5 w-32 rounded bg-surface-soft motion-safe:animate-pulse" />
+          </div>
+          <div
+            className={listas ? "mt-2 space-y-0.5" : `mt-3 ${CLASE_REJILLA}`}
+            style={listas ? undefined : estiloRejilla(tamano)}
+          >
+            <Fantasmas cantidad={listas ? 3 : 6} listas={listas} />
+          </div>
         </div>
-      </div>
-    </section>
+      ))}
+    </>
   );
 }

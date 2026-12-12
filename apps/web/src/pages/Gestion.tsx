@@ -40,16 +40,32 @@ import {
   type Favorito,
 } from "../hooks/useBookmarks.js";
 import { usePlegado } from "../hooks/usePlegados.js";
-import { leerApertura, MosaicoFavorito, type Apertura } from "../components/MosaicoFavorito.js";
+import {
+  CLASE_REJILLA,
+  estiloRejilla,
+  leerApertura,
+  leerTamano,
+  MosaicoFavorito,
+  type Apertura,
+} from "../components/MosaicoFavorito.js";
+import { PuntoColor } from "../components/SeccionGrupo.js";
+import { CLASE_TARJETA } from "../components/ui/Tarjeta.js";
 import { GestionMotores } from "../components/GestionMotores.js";
 import {
+  IconoArrastrar,
+  IconoCheck,
+  IconoChevron,
   IconoConfig,
   IconoGuardar,
   IconoLapiz,
   IconoMas,
   IconoPapelera,
+  IconoRecargar,
   IconoX,
 } from "../components/Iconos.js";
+import { BotonIcono } from "../components/ui/BotonIcono.js";
+import { Campo, Selector } from "../components/ui/Campo.js";
+import { Alerta } from "../components/ui/Alerta.js";
 
 /* ---------- Formulario de favorito (vista previa automática) ---------- */
 
@@ -132,16 +148,16 @@ function FormularioFavorito({
 
   return (
     <form onSubmit={guardar} className="flex flex-wrap items-center gap-2">
-      <input
+      <Campo
         value={titulo}
         onChange={(e) => setTitulo(e.target.value)}
         placeholder="Título"
         maxLength={150}
         required
         aria-label="Título del favorito"
-        className="min-w-32 flex-1 rounded border border-line bg-surface px-2 py-1 text-sm min-h-[44px]"
+        className="min-w-32 flex-1"
       />
-      <input
+      <Campo
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         onBlur={vistaPreviaAutomatica}
@@ -149,24 +165,22 @@ function FormularioFavorito({
         required
         inputMode="url"
         aria-label="URL del favorito"
-        className="min-w-40 flex-1 rounded border border-line bg-surface px-2 py-1 text-sm min-h-[44px]"
+        className="min-w-40 flex-1"
       />
       {grupos.length > 1 && (
-        <select
+        <Selector
           value={grupo}
           onChange={(e) => setGrupo(e.target.value)}
           aria-label="Grupo del favorito"
-          className="rounded border border-line bg-surface px-2 py-1 text-sm min-h-[44px]"
         >
           {grupos.map((g) => (
             <option key={g.id} value={g.id}>
               {g.nombre}
             </option>
           ))}
-        </select>
+        </Selector>
       )}
-      <button
-        type="button"
+      <BotonIcono
         onClick={() => previsualizar.mutateAsync(url).then((v) => {
           if (v.titulo) setTitulo(v.titulo);
           if (v.imagen) {
@@ -177,10 +191,10 @@ function FormularioFavorito({
         disabled={!url || previsualizar.isPending}
         title="Obtener vista previa"
         aria-label="Obtener vista previa"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft disabled:opacity-50"
+        tono="suave"
       >
-        ⟳
-      </button>
+        <IconoRecargar />
+      </BotonIcono>
       <label className="flex min-h-[44px] items-center gap-1 text-sm text-soft">
         <input
           type="radio"
@@ -206,32 +220,21 @@ function FormularioFavorito({
             aria-label="Fichero de imagen (hasta 1 MB)"
             className="text-sm"
           />
-          {vistaPrevia && <img src={vistaPrevia} alt="Vista previa" className="h-10 w-16 object-cover rounded" />}
-          {!vistaPrevia && imagenAdoptada && <span className="text-xs text-muted">Con imagen ✓</span>}
+          {vistaPrevia && <img src={vistaPrevia} alt="Vista previa" className="h-10 w-16 rounded-lg object-cover" />}
+          {!vistaPrevia && imagenAdoptada && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
+              Con imagen <IconoCheck />
+            </span>
+          )}
         </>
       )}
-      <button
-        type="submit"
-        title={inicial ? "Guardar" : "Añadir"}
-        aria-label={inicial ? "Guardar" : "Añadir"}
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center font-bold text-brand"
-      >
+      <BotonIcono type="submit" aria-label={inicial ? "Guardar" : "Añadir"} tono="marca">
         <IconoGuardar />
-      </button>
-      <button
-        type="button"
-        onClick={onHecho}
-        title="Cancelar"
-        aria-label="Cancelar"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
-      >
+      </BotonIcono>
+      <BotonIcono onClick={onHecho} aria-label="Cancelar">
         <IconoX />
-      </button>
-      {error && (
-        <p role="alert" className="w-full text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      </BotonIcono>
+      {error && <Alerta className="w-full">{error}</Alerta>}
     </form>
   );
 }
@@ -261,7 +264,7 @@ function MosaicoArrastrable({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      className={`touch-none rounded ${isDragging ? "opacity-30" : ""} ${esDestino ? "outline-2 outline-brand rounded" : ""}`}
+      className={`min-w-0 touch-none rounded-xl ${isDragging ? "opacity-30" : ""} ${esDestino ? "outline-2 outline-brand" : ""}`}
     >
       <MosaicoFavorito favorito={favorito} apertura={apertura} onEditar={onEditar} onBorrar={onBorrar} />
     </div>
@@ -286,6 +289,7 @@ function TarjetaGrupo({
   const borrarFavorito = useBorrarFavorito();
   const favoritos = useBookmarks(grupo.id);
   const [plegado, alternarPlegado] = usePlegado(userId, grupo.id);
+  const [tamano] = useState(() => leerTamano());
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(grupo.nombre);
   const [color, setColor] = useState(grupo.color ?? "");
@@ -341,39 +345,35 @@ function TarjetaGrupo({
       style={{
         transform: CSS.Transform.toString(sortable.transform),
         transition: sortable.transition,
-        borderLeftColor: grupo.color ?? undefined,
-        borderLeftWidth: grupo.color ? 4 : undefined,
       }}
-      className={`rounded border border-line p-4 ${sortable.isDragging ? "opacity-30" : ""} ${esDestinoGrupo ? "outline-2 outline-brand" : ""}`}
+      className={`${CLASE_TARJETA} ${sortable.isDragging ? "opacity-30" : ""} ${esDestinoGrupo ? "outline-2 outline-brand" : ""}`}
     >
       <div className="flex min-h-[44px] items-center gap-1">
-        <button
-          type="button"
+        <BotonIcono
           aria-label={plegado ? `Desplegar ${grupo.nombre}` : `Plegar ${grupo.nombre}`}
           aria-expanded={!plegado}
           onClick={alternarPlegado}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft"
+          tono="suave"
         >
-          <span className={`inline-block transition-transform ${plegado ? "-rotate-90" : ""}`}>▾</span>
-        </button>
-        <button
-          type="button"
+          <IconoChevron className={`transition-transform ${plegado ? "-rotate-90" : ""}`} />
+        </BotonIcono>
+        <BotonIcono
           aria-label={`Arrastrar grupo ${grupo.nombre}`}
           title="Arrastrar para ordenar"
           {...sortable.attributes}
           {...sortable.listeners}
-          className="flex min-h-[44px] min-w-[44px] cursor-grab touch-none items-center justify-center text-muted"
+          className="cursor-grab touch-none active:cursor-grabbing"
         >
-          ⠿
-        </button>
+          <IconoArrastrar />
+        </BotonIcono>
         {editando ? (
           <form onSubmit={guardarNombre} className="flex flex-1 flex-wrap items-center gap-2">
-            <input
+            <Campo
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               maxLength={100}
               aria-label="Nombre del grupo"
-              className="min-w-32 min-h-[44px] flex-1 rounded border border-line bg-surface px-2 py-1"
+              className="min-w-32 flex-1"
             />
             <label className="flex min-h-[44px] items-center gap-1 text-sm text-soft">
               <input
@@ -384,73 +384,60 @@ function TarjetaGrupo({
                 className="h-11 w-11"
               />
               {color && (
-                <button type="button" onClick={() => setColor("")} className="text-muted">
+                <button
+                  type="button"
+                  onClick={() => setColor("")}
+                  className="min-h-[44px] rounded-lg px-2 text-muted transition-colors hover:bg-surface-soft hover:text-foreground"
+                >
                   Quitar
                 </button>
               )}
             </label>
-            <button
-              type="submit"
-              title="Guardar"
-              aria-label="Guardar"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center font-bold text-brand"
-            >
+            <BotonIcono type="submit" aria-label="Guardar" tono="marca">
               <IconoGuardar />
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditando(false)}
-              title="Cancelar"
-              aria-label="Cancelar"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
-            >
+            </BotonIcono>
+            <BotonIcono onClick={() => setEditando(false)} aria-label="Cancelar">
               <IconoX />
-            </button>
+            </BotonIcono>
           </form>
         ) : (
           <>
-            <h2 className="flex-1 text-lg font-bold">
+            <PuntoColor color={grupo.color} />
+            <h2 className="flex-1 text-base font-semibold">
               {grupo.nombre}{" "}
               <span className="text-sm font-normal text-muted">({grupo.favoritos})</span>
             </h2>
-            <button
-              type="button"
+            <BotonIcono
               onClick={() => setEditando(true)}
               title={`Editar ${grupo.nombre} (nombre y color)`}
               aria-label={`Editar ${grupo.nombre}`}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center text-soft"
+              tono="suave"
             >
               <IconoLapiz />
-            </button>
-            <button
-              type="button"
+            </BotonIcono>
+            <BotonIcono
               onClick={confirmarBorradoGrupo}
               title={`Borrar ${grupo.nombre}`}
               aria-label={`Borrar ${grupo.nombre}`}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
             >
               <IconoPapelera />
-            </button>
+            </BotonIcono>
           </>
         )}
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta className="mt-2">{error}</Alerta>}
       <div
         className={`grid transition-[grid-template-rows] duration-300 ${plegado ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
       >
-        <div className="overflow-hidden">
-          <div className="mt-3 flex flex-wrap gap-3">
+        <div className="-mx-2 overflow-hidden px-2">
+          <div className={`mt-3 ${CLASE_REJILLA}`} style={estiloRejilla(tamano)}>
             <SortableContext
               items={(favoritos.data ?? []).map((f) => `f:${f.id}`)}
               strategy={rectSortingStrategy}
             >
               {favoritos.data?.map((f) =>
                 editandoFav === f.id ? (
-                  <div key={f.id} className="w-full">
+                  <div key={f.id} className="col-span-full">
                     <FormularioFavorito
                       groupId={grupo.id}
                       grupos={grupos}
@@ -470,7 +457,7 @@ function TarjetaGrupo({
               )}
             </SortableContext>
             {favoritos.data?.length === 0 && !aniadiendo && (
-              <p className="text-sm text-muted">Sin favoritos todavía.</p>
+              <p className="col-span-full text-sm text-muted">Sin favoritos todavía.</p>
             )}
           </div>
           <div className="mt-3">
@@ -481,15 +468,15 @@ function TarjetaGrupo({
                 onHecho={() => setAniadiendo(false)}
               />
             ) : (
-              <button
-                type="button"
+              <BotonIcono
                 onClick={() => setAniadiendo(true)}
                 title="Añadir favorito"
                 aria-label={`Añadir favorito en ${grupo.nombre}`}
-                className="flex min-h-[44px] min-w-[44px] items-center gap-1 text-sm text-brand"
+                tono="marca"
+                className="px-2 text-sm"
               >
                 <IconoMas /> Añadir
-              </button>
+              </BotonIcono>
             )}
           </div>
         </div>
@@ -573,13 +560,13 @@ export function Gestion() {
         <IconoConfig /> Gestión
       </h1>
       <form onSubmit={crearGrupo} className="flex flex-wrap gap-2">
-        <input
+        <Campo
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Nuevo grupo…"
           maxLength={100}
           aria-label="Nombre del nuevo grupo"
-          className="min-w-40 min-h-[44px] flex-1 rounded border border-line bg-surface px-3 py-2"
+          className="min-w-40 flex-1"
         />
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-soft">
           Color
@@ -591,7 +578,11 @@ export function Gestion() {
             className="h-11 w-11"
           />
           {colorNuevo && (
-            <button type="button" onClick={() => setColorNuevo("")} className="text-muted">
+            <button
+              type="button"
+              onClick={() => setColorNuevo("")}
+              className="min-h-[44px] rounded-lg px-2 text-muted transition-colors hover:bg-surface-soft hover:text-foreground"
+            >
               Quitar
             </button>
           )}
@@ -601,16 +592,12 @@ export function Gestion() {
           disabled={crear.isPending || nombre.trim() === ""}
           title="Crear grupo"
           aria-label="Crear grupo"
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded bg-brand px-3 font-bold text-pine-950 disabled:opacity-50"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-brand px-3 font-bold text-pine-950 transition hover:brightness-110 disabled:opacity-50"
         >
           <IconoMas />
         </button>
       </form>
-      {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta>{error}</Alerta>}
       {grupos.isPending && <p className="text-muted">Cargando grupos…</p>}
       <DndContext
         sensors={sensores}
@@ -636,11 +623,11 @@ export function Gestion() {
         </SortableContext>
         <DragOverlay dropAnimation={{ duration: 150, easing: "ease-out" }}>
           {grupoActivo ? (
-            <div className="rounded border-2 border-brand bg-surface-raised p-4 font-bold shadow-lg">
+            <div className="rounded-xl border-2 border-brand bg-surface-raised p-4 font-bold shadow-md">
               {grupoActivo.nombre}
             </div>
           ) : mosaicoActivo ? (
-            <div className="w-28 rounded border-2 border-brand bg-surface p-2 text-center text-sm font-bold shadow-lg">
+            <div className="w-28 rounded-xl border-2 border-brand bg-surface-raised p-2 text-center text-sm font-bold shadow-md">
               {mosaicoActivo.titulo}
             </div>
           ) : null}

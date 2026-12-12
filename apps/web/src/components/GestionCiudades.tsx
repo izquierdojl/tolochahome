@@ -9,6 +9,10 @@ import {
   type Ciudad,
 } from "../hooks/useCiudades.js";
 import { IconoBajar, IconoPapelera, IconoSubir } from "./Iconos.js";
+import { BotonIcono } from "./ui/BotonIcono.js";
+import { Campo } from "./ui/Campo.js";
+import { Alerta } from "./ui/Alerta.js";
+import { CLASE_TARJETA } from "./ui/Tarjeta.js";
 
 function FilaCiudad({
   ciudad,
@@ -73,7 +77,7 @@ function FilaCiudad({
   return (
     <li className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <Campo
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           onBlur={guardarNombre}
@@ -82,7 +86,7 @@ function FilaCiudad({
           }}
           maxLength={60}
           aria-label={`Nombre de ${ciudad.nombre}`}
-          className="min-h-[44px] min-w-32 flex-1 rounded border border-line bg-surface px-2 text-sm"
+          className="min-w-32 flex-1"
         />
         <button
           type="button"
@@ -90,44 +94,25 @@ function FilaCiudad({
           aria-pressed={ciudad.porDefecto}
           disabled={ciudad.porDefecto}
           title="Ciudad por defecto"
-          className={`min-h-[44px] rounded border px-2 text-sm ${
-            ciudad.porDefecto ? "border-brand font-bold text-brand" : "border-line text-muted"
+          className={`min-h-[44px] rounded-lg border px-3 text-sm transition-colors ${
+            ciudad.porDefecto
+              ? "border-brand font-bold text-brand"
+              : "border-line text-muted hover:bg-surface-soft hover:text-foreground"
           }`}
         >
           Por defecto
         </button>
-        <button
-          type="button"
-          onClick={() => mover(ciudad.orden - 1)}
-          disabled={primera}
-          aria-label={`Subir ${ciudad.nombre}`}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted disabled:opacity-40"
-        >
+        <BotonIcono onClick={() => mover(ciudad.orden - 1)} disabled={primera} aria-label={`Subir ${ciudad.nombre}`}>
           <IconoSubir />
-        </button>
-        <button
-          type="button"
-          onClick={() => mover(ciudad.orden + 1)}
-          disabled={ultima}
-          aria-label={`Bajar ${ciudad.nombre}`}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted disabled:opacity-40"
-        >
+        </BotonIcono>
+        <BotonIcono onClick={() => mover(ciudad.orden + 1)} disabled={ultima} aria-label={`Bajar ${ciudad.nombre}`}>
           <IconoBajar />
-        </button>
-        <button
-          type="button"
-          onClick={eliminar}
-          aria-label={`Borrar ${ciudad.nombre}`}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted"
-        >
+        </BotonIcono>
+        <BotonIcono onClick={eliminar} aria-label={`Borrar ${ciudad.nombre}`}>
           <IconoPapelera />
-        </button>
+        </BotonIcono>
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta>{error}</Alerta>}
     </li>
   );
 }
@@ -190,17 +175,17 @@ export function GestionCiudades() {
   const lista = ciudades.data ?? [];
 
   return (
-    <section className="space-y-3 rounded border border-line p-4">
+    <section className={`space-y-3 ${CLASE_TARJETA}`}>
       <h2 className="font-bold">Tiempo</h2>
       <div className="space-y-2">
         <label className="block text-sm text-soft">
           Buscar ciudad
-          <input
+          <Campo
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Madrid, Barcelona…"
             aria-label="Buscar ciudad"
-            className="mt-1 block min-h-[44px] w-full rounded border border-line bg-surface px-2 text-sm"
+            className="mt-1 block w-full"
           />
         </label>
         {buscando && <p className="text-sm text-muted">Buscando…</p>}
@@ -215,7 +200,7 @@ export function GestionCiudades() {
                   type="button"
                   onClick={() => anadir(r)}
                   disabled={crear.isPending}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded border border-line px-2 text-left text-sm"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border border-line px-3 text-left text-sm transition-colors hover:bg-surface-soft disabled:opacity-50"
                 >
                   <span>{r.nombre}</span>
                   <span className="text-muted">{[r.region, r.pais].filter(Boolean).join(", ")}</span>
@@ -225,11 +210,7 @@ export function GestionCiudades() {
           </ul>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
-      )}
+      {error && <Alerta>{error}</Alerta>}
       {ciudades.isPending && <p className="text-sm text-muted">Cargando ciudades…</p>}
       {!ciudades.isPending && lista.length === 0 && (
         <p className="text-sm text-muted">Aún no tienes ciudades. Busca una arriba para añadirla.</p>

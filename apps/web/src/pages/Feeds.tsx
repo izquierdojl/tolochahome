@@ -6,6 +6,8 @@ import { usePlegadosFeeds } from "../hooks/usePlegadosFeeds.js";
 import { SeccionFeed } from "../components/SeccionFeed.js";
 import { IconoFeeds } from "../components/Iconos.js";
 import { esApiError } from "../lib/api.js";
+import { Boton } from "../components/ui/Boton.js";
+import { Alerta } from "../components/ui/Alerta.js";
 import { textoIntervalo } from "../lib/feeds.js";
 
 export function Feeds() {
@@ -27,7 +29,7 @@ export function Feeds() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -39,29 +41,22 @@ export function Feeds() {
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={actualizar}
-          disabled={refrescar.isPending || feeds.isPending}
-          className="min-h-[44px] rounded border border-line px-3 text-sm text-soft disabled:opacity-50"
-        >
+        <Boton onClick={actualizar} disabled={refrescar.isPending || feeds.isPending}>
           {refrescar.isPending ? "Actualizando…" : "Actualizar"}
-        </button>
+        </Boton>
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-ochre-600">
-          {error}
-        </p>
+        <Alerta>{error}</Alerta>
       )}
       {feeds.isPending && <p className="text-muted">Cargando feeds…</p>}
       {feeds.isError && (
-        <p role="alert" className="text-sm text-ochre-600">
+        <Alerta>
           {esApiError(feeds.error) ? feeds.error.mensaje : "No se pudieron cargar los feeds."}
-        </p>
+        </Alerta>
       )}
       {!feeds.isPending && !feeds.isError && lista.length === 0 && (
-        <p className="rounded border border-line p-4 text-sm text-muted">
+        <p className="rounded-xl border border-line bg-surface-raised/60 p-4 text-sm text-muted">
           Aún no sigues ningún canal. Añádelos en{" "}
           <Link to="/config" className="text-brand">
             Configuración

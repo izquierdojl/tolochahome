@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Grupo } from "../hooks/useGroups.js";
+import { PuntoColor } from "./SeccionGrupo.js";
 
 /** Barra horizontal de grupos (tablist accesible) para la portada en disposición «Barra». */
 export function BarraGrupos({
@@ -63,12 +64,13 @@ export function BarraGrupos({
             tabIndex={activa ? 0 : -1}
             onClick={() => onSeleccionar(g.id)}
             style={activa && g.color ? { borderBottomColor: g.color } : undefined}
-            className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-t border-b-2 px-3 ${
+            className={`flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg border-b-2 px-3 transition-colors hover:bg-surface-soft ${
               activa
-                ? `${g.color ? "" : "border-brand"} font-bold text-soft`
+                ? `${g.color ? "" : "border-brand"} font-bold text-foreground`
                 : "border-transparent text-muted hover:text-soft"
             }`}
           >
+            <PuntoColor color={g.color} />
             {g.nombre}
           </button>
         );

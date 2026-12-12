@@ -25,15 +25,23 @@
   --color-ochre-200: #efdabb;
   --color-ochre-100: #f7ecdb;
 
-  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  /* Fuente del sistema: carga instantánea, sin peticiones externas. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, ui-sans-serif, sans-serif;
 
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-soft: var(--surface-soft);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-soft: var(--soft);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
+  --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+
+  --shadow-sm: var(--sombra-sm);
+  --shadow-md: var(--sombra-md);
 }
 
 /* Por defecto sigue al sistema (auto); el conmutador fija data-theme. */
@@ -46,22 +54,54 @@
   color-scheme: dark;
   --surface: var(--color-pine-950);
   --surface-raised: var(--color-pine-900);
+  --surface-soft: var(--color-pine-850);
   --foreground: var(--color-pine-100);
   --muted: var(--color-pine-400);
   --soft: var(--color-pine-300);
   --line: var(--color-pine-800);
+  --line-strong: var(--color-pine-700);
   --brand: var(--color-ochre-400);
+  --danger: #be123c;
+  --danger-text: #fb7185;
+  --sombra-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --sombra-md: 0 6px 16px -6px rgb(0 0 0 / 0.55);
+  /* Monogramas: pino, musgo, ocre, arcilla, pizarra, ciruela, verde azulado, arena. */
+  --mono-0: #2c4f38;
+  --mono-1: #4a5a2a;
+  --mono-2: #7a5520;
+  --mono-3: #7a3e2e;
+  --mono-4: #34495e;
+  --mono-5: #5a3a5e;
+  --mono-6: #22555a;
+  --mono-7: #6b5d45;
+  --mono-fg: #f0f5f1;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
   --surface: #eef3ef;
   --surface-raised: #ffffff;
+  --surface-soft: #e4ece6;
   --foreground: #123424;
   --muted: #4c6b58;
   --soft: #263f30;
   --line: #d9e4dc;
+  --line-strong: #c3d3c8;
   --brand: var(--color-ochre-600);
+  --danger: #be123c;
+  --danger-text: #be123c;
+  --sombra-sm: 0 1px 2px rgb(18 52 36 / 0.08);
+  --sombra-md: 0 6px 16px -6px rgb(18 52 36 / 0.18);
+  /* Monogramas: pino, musgo, ocre, arcilla, pizarra, ciruela, verde azulado, arena. */
+  --mono-0: #cfe0d4;
+  --mono-1: #dde3c4;
+  --mono-2: #f1dfbf;
+  --mono-3: #f0d3c8;
+  --mono-4: #d3dce6;
+  --mono-5: #e3d5e6;
+  --mono-6: #cbe3e2;
+  --mono-7: #e8e0d0;
+  --mono-fg: #123424;
 }
 
 @media (prefers-color-scheme: light) {
@@ -69,11 +109,27 @@
     color-scheme: light;
     --surface: #eef3ef;
     --surface-raised: #ffffff;
+    --surface-soft: #e4ece6;
     --foreground: #123424;
     --muted: #4c6b58;
     --soft: #263f30;
     --line: #d9e4dc;
+    --line-strong: #c3d3c8;
     --brand: var(--color-ochre-600);
+    --danger: #be123c;
+    --danger-text: #be123c;
+    --sombra-sm: 0 1px 2px rgb(18 52 36 / 0.08);
+    --sombra-md: 0 6px 16px -6px rgb(18 52 36 / 0.18);
+    /* Monogramas: pino, musgo, ocre, arcilla, pizarra, ciruela, verde azulado, arena. */
+    --mono-0: #cfe0d4;
+    --mono-1: #dde3c4;
+    --mono-2: #f1dfbf;
+    --mono-3: #f0d3c8;
+    --mono-4: #d3dce6;
+    --mono-5: #e3d5e6;
+    --mono-6: #cbe3e2;
+    --mono-7: #e8e0d0;
+    --mono-fg: #123424;
   }
 }
 
@@ -82,11 +138,27 @@
     color-scheme: dark;
     --surface: var(--color-pine-950);
     --surface-raised: var(--color-pine-900);
+    --surface-soft: var(--color-pine-850);
     --foreground: var(--color-pine-100);
     --muted: var(--color-pine-400);
     --soft: var(--color-pine-300);
     --line: var(--color-pine-800);
+    --line-strong: var(--color-pine-700);
     --brand: var(--color-ochre-400);
+    --danger: #be123c;
+    --danger-text: #fb7185;
+    --sombra-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+    --sombra-md: 0 6px 16px -6px rgb(0 0 0 / 0.55);
+    /* Monogramas: pino, musgo, ocre, arcilla, pizarra, ciruela, verde azulado, arena. */
+    --mono-0: #2c4f38;
+    --mono-1: #4a5a2a;
+    --mono-2: #7a5520;
+    --mono-3: #7a3e2e;
+    --mono-4: #34495e;
+    --mono-5: #5a3a5e;
+    --mono-6: #22555a;
+    --mono-7: #6b5d45;
+    --mono-fg: #f0f5f1;
   }
 }
 
@@ -94,6 +166,24 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+@layer base {
+  /* Foco visible solo con teclado (no al pulsar con ratón o dedo). */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-ochre-500);
+    color: var(--color-pine-950);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
 }
 
 body {
@@ -114,11 +204,35 @@ body {
   --dur-deslizamiento: 200ms;
 }
 
-/* El deslizamiento entre grupos se desactiva con movimiento reducido. */
+/* Aparición breve de paneles emergentes (tiempo, cita, menú). */
+@keyframes fade-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aparecer {
+  animation: fade-slide-down 150ms ease-out both;
+  transform-origin: top;
+}
+
+/* Movimiento reducido: sin animaciones y transiciones instantáneas en toda la web. */
 @media (prefers-reduced-motion: reduce) {
   .deslizamiento-grupo,
   .deslizamiento-grupo * {
     transition: none !important;
     animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }

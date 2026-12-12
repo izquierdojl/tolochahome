@@ -7,8 +7,12 @@ import { usePlegados } from "../hooks/usePlegados.js";
 import { useCrearFavorito, usePrevisualizar } from "../hooks/useBookmarks.js";
 import { esApiError } from "../lib/api.js";
 import { BarraBusqueda } from "../components/BarraBusqueda.js";
+import { BotonIcono } from "../components/ui/BotonIcono.js";
+import { Campo, Selector } from "../components/ui/Campo.js";
+import { Alerta } from "../components/ui/Alerta.js";
+import { claseBoton } from "../components/ui/Boton.js";
 import { BarraGrupos } from "../components/BarraGrupos.js";
-import { SeccionFrecuentes, SeccionGrupo } from "../components/SeccionGrupo.js";
+import { SeccionFrecuentes, SeccionGrupo, SeccionesFantasma } from "../components/SeccionGrupo.js";
 import { dominioDe } from "../components/ImagenFavorito.js";
 import {
   leerDisposicion,
@@ -107,7 +111,7 @@ function FormularioEnlaceRapido({
 
   return (
     <form onSubmit={enviar} className="flex flex-wrap items-center gap-2" aria-label="Añadir enlace rápido">
-      <input
+      <Campo
         ref={campoUrl}
         type="text"
         inputMode="url"
@@ -118,37 +122,31 @@ function FormularioEnlaceRapido({
         aria-invalid={Boolean(error)}
         autoComplete="url"
         required
-        className="min-h-[44px] min-w-40 flex-1 rounded border border-line bg-surface px-3 py-2"
+        className="min-w-40 flex-1"
       />
-      <select
+      <Selector
         value={grupo}
         onChange={(e) => setGrupo(e.target.value)}
         aria-label="Grupo del enlace"
-        className="min-h-[44px] min-w-32 flex-1 rounded border border-line bg-surface px-2 py-2"
+        className="min-w-32 flex-1"
       >
         {grupos.map((g) => (
           <option key={g.id} value={g.id}>{g.nombre}</option>
         ))}
-      </select>
-      <button
+      </Selector>
+      <BotonIcono
         type="submit"
         disabled={guardando || !url.trim()}
         title="Guardar enlace"
         aria-label="Guardar enlace"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-brand disabled:opacity-50"
+        tono="marca"
       >
         <IconoGuardar />
-      </button>
-      <button
-        type="button"
-        onClick={onCerrar}
-        title="Cancelar"
-        aria-label="Cancelar alta de enlace"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted"
-      >
+      </BotonIcono>
+      <BotonIcono onClick={onCerrar} title="Cancelar" aria-label="Cancelar alta de enlace">
         <IconoX />
-      </button>
-      {error && <p role="alert" className="w-full text-sm text-ochre-600">{error}</p>}
+      </BotonIcono>
+      {error && <Alerta className="w-full">{error}</Alerta>}
     </form>
   );
 }
@@ -319,11 +317,11 @@ export function Home() {
           <p className="text-muted">Tu página principal: grupos, favoritos y búsqueda directa.</p>
         </div>
         {estado === "anonima" && (
-          <p className="space-x-4">
-            <Link to="/login" className="font-bold text-brand">
+          <p className="flex justify-center gap-3">
+            <Link to="/login" className={claseBoton("primario")}>
               Entrar
             </Link>
-            <Link to="/registro" className="text-soft">
+            <Link to="/registro" className={claseBoton("secundario")}>
               Crear cuenta
             </Link>
           </p>
@@ -348,16 +346,14 @@ export function Home() {
     : "Plegar todas las secciones";
 
   const botonPlegado = conPlegado && (
-    <button
-      type="button"
+    <BotonIcono
       onClick={plegados.todoPlegado ? plegados.desplegarTodos : plegados.plegarTodos}
       aria-expanded={!plegados.todoPlegado}
       title={textoPlegado}
       aria-label={textoPlegado}
-      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted"
     >
       {plegados.todoPlegado ? <IconoDesplegar /> : <IconoPlegar />}
-    </button>
+    </BotonIcono>
   );
 
   async function guardarEnlaceRapido(url: string, groupId: string) {
@@ -385,17 +381,16 @@ export function Home() {
   }
 
   const botonAltaRapida = listaGrupos.length > 0 && (
-    <button
-      type="button"
+    <BotonIcono
       onClick={() => setAltaRapidaAbierta((abierta) => !abierta)}
       aria-expanded={altaRapidaAbierta}
       aria-controls="formulario-enlace-rapido"
       title="Añadir enlace rápido"
       aria-label="Añadir enlace rápido"
-      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-brand"
+      tono="marca"
     >
       <IconoMas />
-    </button>
+    </BotonIcono>
   );
 
   function fijarDesplazamiento(px: number) {
@@ -524,16 +519,14 @@ export function Home() {
         <div className="mx-auto flex w-full max-w-xl items-center gap-1">
           <div className="flex items-center gap-1">
             {botonPlegado}
-            <button
-              type="button"
+            <BotonIcono
               onClick={alternarBusqueda}
               aria-pressed={busquedaVisible}
               title="Ocultar la barra de búsqueda"
               aria-label="Ocultar la barra de búsqueda"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted"
             >
               <IconoOjoTachado />
-            </button>
+            </BotonIcono>
             {botonAltaRapida}
           </div>
           {hayBarra && <BarraBusqueda motores={motores.data!} />}
@@ -543,22 +536,20 @@ export function Home() {
         <div className="mx-auto w-full max-w-xl">
           <div className="flex items-center gap-1">
             {botonPlegado}
-            <button
-              type="button"
+            <BotonIcono
               onClick={alternarBusqueda}
               aria-pressed={busquedaVisible}
               title="Mostrar la barra de búsqueda"
               aria-label="Mostrar la barra de búsqueda"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted"
             >
               <IconoOjo />
-            </button>
+            </BotonIcono>
             {botonAltaRapida}
           </div>
         </div>
       )}
       {altaRapidaAbierta && listaGrupos.length > 0 && (
-        <div id="formulario-enlace-rapido" className="mx-auto w-full max-w-xl rounded border border-line bg-surface-raised p-3">
+        <div id="formulario-enlace-rapido" className="aparecer mx-auto w-full max-w-xl rounded-xl border border-line bg-surface-raised p-3 shadow-sm">
           <FormularioEnlaceRapido
             grupos={listaGrupos}
             grupoInicial={grupoInicialRapido}
@@ -568,7 +559,7 @@ export function Home() {
           />
         </div>
       )}
-      {grupos.isPending && <p className="text-muted">Cargando…</p>}
+      {grupos.isPending && <SeccionesFantasma modo={modo} />}
       {enBarra ? (
         <>
           {pestanas.length > 0 && (
