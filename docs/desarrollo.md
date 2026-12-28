@@ -10,6 +10,8 @@ npm run lint         # todos los workspaces
 npm test             # API (vitest + supertest)
 npm run build        # API (dist/) + web (dist/)
 npm start            # API compilada (sirve la web si STATIC_DIR apunta a ella)
+npm run version:set -- X.Y.Z  # cambia la versión en todos los paquetes y el lockfile
+npm run version:check         # comprueba que la versión supera a la última publicada
 ```
 
 DB manual (`@tolochahome/api`):
@@ -46,23 +48,30 @@ Archivar = commitear TODO (código + specs) antes del merge; comprobar `git stat
 - **`ci`**: en `push` a `dev`/`main` y PR a `dev`/`main`. Usa concurrencia con
   cancelación en PR y `dev`; en `main` nunca cancela.
   - `changes` valida OpenSpec y usa `dorny/paths-filter` para detectar si el
-    cambio toca código o Docker.
+    cambio toca código o Docker (comparando con el commit anterior en push y
+    con la base del PR en pull_request).
+  - `version` (solo PR a `main`) exige que la versión supere a la última
+    etiqueta `v*`.
   - `quality` ejecuta `npm audit`, typecheck, lint, tests y build solo si hay
     código. Se salta en PR `dev→main` porque el mismo SHA ya se validó en `dev`.
   - `docker` construye, prueba y escanea la imagen solo en PRs que tocan
     `Dockerfile`, entrypoint, lockfile, `tsconfig` o migraciones. No construye
     Docker en cada push ni publica imágenes desde integración.
-  - `ci-ok` agrega el resultado; es el check del ruleset `main-ci`.
-- **Versionado**: después de fusionar en `main`, ejecutar
-  `node scripts/bump.js minor|patch|major` (o `npm run release:spec|fix|major`).
-  El script actualiza root, workspaces y `package-lock.json`, crea
-  `chore: release vX.Y.Z` y el tag. Después:
-  `git push origin main`, esperar a que `quality` esté verde y
-  `git push origin --tags`.
-- **`release`**: se dispara con el tag `v*`. `preflight` comprueba que el tag
-  está en `main` y que `quality` está verde; después construye una sola imagen,
-  la prueba, la escanea con Trivy y publica `:latest`, `:vX.Y.Z`, `:vX.Y` y
-  `:node<versión>`. Si el tag no está en `main` o el CI falla, no publica.
+  - `ci-ok` agrega el resultado de `changes`, `version`, `quality` y `docker`;
+    es el check del ruleset `main-ci`.
+- **Versionado**: la versión se sube en `dev` antes de abrir el PR a `main` con
+  `node scripts/bump.js minor|patch|major` (o `npm run release:spec|fix|major`)
+  o `npm run version:set -- X.Y.Z`. El script actualiza root, workspaces y
+  `package-lock.json`, pero no crea commit ni tag. Se commitea en `dev` y el PR
+  `dev` → `main` debe pasar `version`; al fusionarlo se publica.
+- **`publish`**: se dispara con `push` a `main` y manualmente con
+  `gh workflow run publish.yml --ref main`. `preflight` comprueba que el commit
+  está en `main` y espera a que `ci-ok` esté verde; después construye una sola
+  imagen, la prueba, la escanea con Trivy, publica `:latest`, `:vX.Y.Z`,
+  `:vX.Y` y `:node<versión>`, crea y sube el tag `vX.Y.Z` y crea la release de
+  GitHub. Si la etiqueta ya existe en otro commit o la versión no supera la
+  última publicada, falla antes de construir; relanzar `publish` completa una
+  publicación interrumpida sin duplicar tag o release.
 - **`node-image`**: mantiene la base Node/Alpine de la última release. Se
   ejecuta al cambiar `.nvmrc` o el workflow, a diario y a mano. Compara la
   última `24.x` y el digest de `node:24-alpine` con los labels de `:latest`;
@@ -116,19 +125,25 @@ Reglas semver (`AGENTS.md` §8):
 | `BREAKING CHANGE` / `!` | `major` |
 | `infra/docs/refactor/test/chore` | `patch` salvo `BREAKING` |
 
-El versionado normal es manual, después de fusionar en `main`:
+El versionado se prepara en `dev` y se publica automáticamente al fusionar en
+`main`:
 
 ```bash
 npm run release:spec   # minor
 npm run release:fix    # patch
 npm run release:major  # major
-git push origin main
-# esperar a que el check quality del commit esté verde
-git push origin --tags
+# o una versión explícita: npm run version:set -- X.Y.Z
+npm run version:check  # comprueba versión y sincronía
+git add -A && git commit
+# abrir PR dev→main; al fusionar, publish publica imagen, tag y release
 ```
 
-El tag `v*` dispara `release` → GHCR. El `preflight` no publica si el tag no
-está en `main` o si `quality` no está verde.
+`publish` espera `ci-ok`, publica en GHCR (`:latest`, `:vX.Y.Z`, `:vX.Y`,
+`:node<versión>`), crea el tag `vX.Y.Z` y la release de GitHub. No se etiqueta
+ni se empujan tags a mano; si una publicación falla a medias, relanzar
+`publish` completa lo que falte y falla antes de construir si la versión ya
+está publicada desde otro commit. Después de la release, fusionar `main` de
+vuelta en `dev`.
 
 **A prueba de `openspec update`**: las reglas de release viven en `AGENTS.md`
 (que openspec no regenera). Si un update borra pasos de algún skill,

@@ -1,7 +1,8 @@
 {
   "name": "tolochahome",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "private": true,
+  "type": "module",
   "description": "Startpage autoalojada por usuario: grupos y favoritos speed-dial, búsqueda directa, claro/oscuro",
   "workspaces": [
     "apps/*"
@@ -21,6 +22,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
     "verify:fast": "npm run typecheck && npm run lint && npm run test:changed",
+    "version:set": "node scripts/version.js set",
+    "version:check": "node scripts/version.js check",
     "release:spec": "node scripts/bump.js minor",
     "release:fix": "node scripts/bump.js patch",
     "release:major": "node scripts/bump.js major"

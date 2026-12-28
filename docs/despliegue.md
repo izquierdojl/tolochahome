@@ -6,7 +6,8 @@
 
 La imagen se publica en GHCR solo desde `main`: el merge `dev`→`main` publica
 `:latest`, `:vX.Y.Z`, `:vX.Y` y `:node<versión>` después de validar y escanear
-la imagen. No se publican imágenes de PR (ver [desarrollo](desarrollo.md)).
+la imagen, y crea el tag `vX.Y.Z` y la release de GitHub. No se publican
+imágenes de PR (ver [desarrollo](desarrollo.md)).
 
 ```bash
 docker compose pull
