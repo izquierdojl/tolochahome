@@ -44,7 +44,9 @@ scripts/
 ├── new_change.sh      Crea changes (DEFAULT_BRANCH=dev)
 ├── spec_id.py         Genera id8 hex único
 ├── check_changes.sh   Valida meta.yaml (CI)
-└── bump.js            Sube versión root + workspaces + lock, commit + tag
+├── version.js         Fija o comprueba la versión única del proyecto
+├── release-plan.js    Decide tag/release al publicar en main
+└── bump.js            Calcula y aplica la siguiente versión (sin commit ni tag)
 docs/
 ├── instalacion.md  Requisitos, arranque local, variables de entorno
 ├── despliegue.md   Docker, GHCR y proxy inverso (obligatorio leer para exponer)
@@ -112,32 +114,22 @@ Los cambios pequeños se archivan pronto: un change = una capacidad. Los módulo
 
 ## 8. Versionado y releases
 
-Formato semver `X.Y.Z`. La versión se sube **después de fusionar en `main`**, no en cada merge a `dev`:
+Formato semver `X.Y.Z`. La versión se prepara en `dev` y se publica **automáticamente al fusionar en `main`**. Nunca se etiqueta ni se empujan tags a mano: el workflow `publish` se dispara con el push a `main`, espera a que el CI (`ci-ok`) esté en verde, construye, escanea con Trivy y prueba la imagen, la publica en GHCR (`:latest`, `:vX.Y.Z`, `:vX.Y` y `:node<versión>`), crea y sube el tag `vX.Y.Z` en el commit de merge y crea la release de GitHub.
 
 - `feat` o tipo `feature` → `minor`; `fix`/`bug` → `patch`; `BREAKING CHANGE`/`!` → `major`.
 - `infra`/`docs`/`refactor`/`test`/`chore` → `patch` salvo `BREAKING`.
-- Flujo: merge `dev`→`main` → en `main`, ejecutar `node scripts/bump.js <bump>`.
-  El script sincroniza versión en root, workspaces y `package-lock.json`, crea
-  `chore: release vX.Y.Z` + tag. Después: `git push origin main`, esperar a que
-  el check `quality` del commit esté verde y `git push origin --tags`.
-- `ci.yml` solo valida (`changes`, `quality`, `docker`, `ci-ok`); no publica ni
-  escribe en `main`.
-- `release.yml` se dispara con el tag `v*`: un `preflight` exige que el tag
-  apunte a un commit de `main` y que `quality` esté verde; después construye,
-  prueba y escanea **una sola imagen** y publica `:latest`, `:vX.Y.Z`, `:vX.Y`
-  y `:node<versión>`. Si el CI falla o el tag no está en `main`, no publica.
-- GHCR: solo se publica desde `main`; no se publican `:pr-<n>` ni imágenes
-  desde `dev`. La retención es manual: mantener las últimas 10 releases.
-- `main` tiene el ruleset `main-ci`, que exige `ci-ok`. El usuario puede
-  saltarlo para empujar el commit/tag de release; ya no se usa deploy key.
-- `node-image.yml` mantiene la base Node/Alpine de **la última release**:
-  se ejecuta al cambiar `.nvmrc` o el workflow, a diario y a mano. Compara la
-  última `24.x` y el digest de `node:24-alpine` con los labels de `:latest`;
-  si cambia, reconstruye el tag de la última release (nunca `main`) y publica
-  `:latest` y `:node<versión>`. Manual: `gh workflow run node-image.yml --ref main -f force=true`.
-- `security.yml` escanea `:latest` a diario con Trivy y sube los resultados a
-  code scanning (SARIF).
-- Los skills de OpenSpec se regeneran con `openspec update`: las reglas de release viven aquí,
-  en `AGENTS.md`, y se re-aplican a mano si un update las borra de algún skill.
+- Flujo:
+  1. Fusionar la rama de trabajo en `dev` (directo o con PR).
+  2. En `dev`, subir la versión antes de abrir el PR a `main`: `node scripts/bump.js minor|patch|major` (o `npm run release:spec|fix|major`) o fijar una explícita con `npm run version:set -- X.Y.Z`. El script actualiza root, workspaces y `package-lock.json`, pero no crea commit ni tag.
+  3. Commitear la versión en `dev` y abrir el PR `dev` → `main`; el check `version` de `ci` exige que supere la última etiqueta `v*`.
+  4. Fusionar el PR en `main`: `publish` espera `ci-ok` y publica imagen, tag y release. Si falla a medias, relanzar `publish` (`gh workflow run publish.yml --ref main`) completa lo que falte sin duplicar tag o release; si el tag existe en otro commit o la versión no supera la última, falla antes de construir.
+  5. Tras la release, fusionar `main` de vuelta en `dev`.
+- `ci.yml` solo valida (`changes`, `version`, `quality`, `docker`, `ci-ok`); no publica ni escribe en `main`.
+- `publish.yml` publica en cada push a `main` (y `workflow_dispatch` manual): una sola imagen, escaneo Trivy, smoke test, tags GHCR, tag `vX.Y.Z` y release de GitHub.
+- GHCR: solo se publica desde `main`; no se publican `:pr-<n>` ni imágenes desde `dev`. La retención es manual: mantener las últimas 10 releases.
+- `main` tiene el ruleset `main-ci`, que exige `ci-ok`. El usuario puede saltarlo si hace falta para una operación de release; ya no se usa deploy key.
+- `node-image.yml` mantiene la base Node/Alpine de **la última release**: se ejecuta al cambiar `.nvmrc` o el workflow, a diario y a mano. Compara la última `24.x` y el digest de `node:24-alpine` con los labels de `:latest`; si cambia, reconstruye el tag de la última release (nunca `main`) y publica `:latest` y `:node<versión>`. Manual: `gh workflow run node-image.yml --ref main -f force=true`.
+- `security.yml` escanea `:latest` a diario con Trivy y sube los resultados a code scanning (SARIF).
+- Los skills de OpenSpec se regeneran con `openspec update`: las reglas de release viven aquí, en `AGENTS.md`, y se re-aplican a mano si un update las borra de algún skill.
 
 Detalle operativo en `docs/desarrollo.md`.

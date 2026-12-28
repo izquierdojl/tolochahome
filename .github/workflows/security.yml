@@ -1,7 +1,7 @@
 name: security
 
-# Escaneo diario de la imagen publicada. El release ya escanea la imagen
-# definitiva antes de publicarla; esto cubre CVEs nuevas en :latest.
+# Escaneo diario de la imagen publicada. El workflow publish ya escanea la
+# imagen definitiva antes de publicarla; esto cubre CVEs nuevas en :latest.
 on:
   schedule:
     - cron: "43 4 * * *"
