@@ -21,12 +21,24 @@ Startpage autoalojada por usuario para usar como página principal en navegadore
 - Hablar y escribir textos (UI, commits, docs) en **español**.
 - No publicar secretos: `.env` está gitignored; no comitearlo ni exponerlo.
 - No empezar implementaciones nuevas sin que exista un change OpenSpec propuesto.
-- Calidad antes de terminar una tarea: `npm run verify` (typecheck + lint + test + build).
-  Para iterar: `npm run verify:fast` (solo tests afectados por los cambios).
+- Al terminar una tarea o un ajuste: `npm run verify:fast` (typecheck + lint + tests
+  afectados por los cambios sin commitear). Para probar archivos concretos:
+  `npm test -- groups cita` (filtra por parte del nombre del archivo de test).
+- Batería completa de tests (`npm test`) si hay dudas sobre a qué afecta el cambio o si
+  toca algo común: esquema o migraciones (`apps/api/src/db`, `apps/api/drizzle`), sesión y
+  autenticación, `app.ts`, `apps/api/test/helpers.ts` o componentes compartidos. `--changed`
+  no ve los archivos que los tests no importan: un cambio solo en una migración `.sql`
+  ejecuta 0 tests.
+- `npm run verify` (typecheck + lint + test + build) se ejecuta una vez, con el código
+  definitivo, antes de cerrar el change. Si después cambia el código, repetir lo afectado.
+- Los retoques mínimos de un trabajo en curso (un texto, un dato que se muestra) los hace
+  el agente principal directamente, sin lanzar un subagente ni repetir `npm run verify`
+  completo. Si cambian lo que dice una especificación, actualizarla también.
 - Mantener `npm audit` sin vulnerabilidades altas/críticas en producción. Dependabot
   propone las actualizaciones cada semana y CI ejecuta la auditoría.
-- Confirmar en Docker tras cambios del backend: `docker compose up --build -d` + smoke
-  (`/api/v1/health` y `/` sirve la web).
+- Confirmar en Docker los cambios del backend una vez, con el código definitivo, antes de
+  cerrar el change: `docker compose up --build -d` + smoke (`/api/v1/health` y `/` sirve
+  la web).
 - **Archivar = commitear TODO incluido código.** Al archivar un change, los cambios de código
   (componentes, CSS, etc.) DEBEN estar commiteados en la rama de trabajo **antes** del merge a `dev`.
   No commitear solo los openspec y el bump: verificar con `git status` que no quedan archivos sin commitear.
