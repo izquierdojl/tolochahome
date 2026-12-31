@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, esApiError } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
-import { moverEnLista } from "../lib/orden.js";
+import { moverEnLista, ordenarComo } from "../lib/orden.js";
+import { useAvisosStore } from "../stores/avisos.js";
 
 export interface Favorito {
   id: string;
@@ -29,18 +30,28 @@ async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T>
   }
 }
 
+/**
+ * Grupos con reordenados pendientes: el orden que debe verse (`deseado`), el último
+ * confirmado por el servidor y si alguno falló.
+ */
+const tandas = new Map<string, { deseado: Favorito[]; confirmado: Favorito[]; fallida: boolean }>();
+
 export function useBookmarks(groupId?: string) {
   const estado = useAuthStore((s) => s.estado);
   return useQuery({
     queryKey: ["favoritos", groupId ?? "todos"],
     enabled: estado === "autenticada",
-    queryFn: () =>
-      conSesion((token) =>
+    queryFn: async () => {
+      const res = await conSesion((token) =>
         api<{ favoritos: Favorito[] }>(
           groupId ? `/api/v1/bookmarks?grupo=${encodeURIComponent(groupId)}` : "/api/v1/bookmarks",
           { token },
         ),
-      ),
+      );
+      // Con reordenados pendientes, el servidor aún responde con el orden antiguo.
+      const tanda = groupId ? tandas.get(groupId) : undefined;
+      return tanda ? { favoritos: ordenarComo(res.favoritos, tanda.deseado) } : res;
+    },
     select: (res) => res.favoritos,
   });
 }
@@ -115,18 +126,24 @@ export function useBorrarFavorito() {
   });
 }
 
-/** Por grupo con reordenados pendientes: orden confirmado por el servidor y si alguno falló. */
-const tandas = new Map<string, { confirmado: Favorito[]; fallida: boolean }>();
-
 /**
  * Reordena dentro de un grupo mostrando el nuevo orden antes de que responda el servidor.
- * Los reordenados seguidos forman una tanda: se envían de uno en uno y la caché solo se
- * restaura o se invalida cuando termina el último, para no pisar los que siguen en vuelo.
+ * Los reordenados seguidos forman una tanda: se envían de uno en uno y solo cuando termina
+ * el último se refresca la caché y, si alguno falló, se recupera el orden confirmado.
  */
 export function useReordenarFavorito(groupId: string) {
   const cliente = useQueryClient();
+  const invalidar = useInvalidar();
   const clave = ["favoritos", groupId];
   const mutationKey = ["reordenar", groupId];
+
+  function aplicarOrden(referencia: Favorito[]) {
+    const actual = cliente.getQueryData<{ favoritos: Favorito[] }>(clave);
+    if (actual) {
+      cliente.setQueryData(clave, { favoritos: ordenarComo(actual.favoritos, referencia) });
+    }
+  }
+
   return useMutation({
     mutationKey,
     scope: { id: `reordenar-${groupId}` },
@@ -138,17 +155,17 @@ export function useReordenarFavorito(groupId: string) {
           token,
         }),
       ),
-    onMutate: async ({ id, orden }) => {
-      // Se cancela antes de escribir: cancelar después revertiría el orden optimista.
-      const cancelacion = cliente.cancelQueries({ queryKey: clave });
-      const previo = cliente.getQueryData<{ favoritos: Favorito[] }>(clave);
-      if (previo) {
-        if (cliente.isMutating({ mutationKey }) === 1) {
-          tandas.set(groupId, { confirmado: previo.favoritos, fallida: false });
-        }
-        cliente.setQueryData(clave, { favoritos: moverEnLista(previo.favoritos, id, orden) });
+    onMutate: ({ id, orden }) => {
+      const previo = cliente.getQueryData<{ favoritos: Favorito[] }>(clave)?.favoritos;
+      if (!previo) return;
+      let tanda = tandas.get(groupId);
+      if (!tanda || cliente.isMutating({ mutationKey }) === 1) {
+        tanda = { deseado: previo, confirmado: previo, fallida: false };
+        tandas.set(groupId, tanda);
+        useAvisosStore.getState().cerrar();
       }
-      await cancelacion;
+      tanda.deseado = moverEnLista(previo, id, orden);
+      aplicarOrden(tanda.deseado);
     },
     onSuccess: (_datos, { id, orden }) => {
       const tanda = tandas.get(groupId);
@@ -157,20 +174,15 @@ export function useReordenarFavorito(groupId: string) {
     onError: () => {
       const tanda = tandas.get(groupId);
       if (tanda) tanda.fallida = true;
+      // Aquí y no en el componente, que puede haberse desmontado.
+      useAvisosStore.getState().avisar("No se pudo guardar el nuevo orden.");
     },
     onSettled: () => {
       if (cliente.isMutating({ mutationKey }) !== 1) return;
       const tanda = tandas.get(groupId);
       tandas.delete(groupId);
-      if (tanda?.fallida) cliente.setQueryData(clave, { favoritos: tanda.confirmado });
-      cliente.invalidateQueries({
-        queryKey: ["favoritos"],
-        // Los demás grupos con reordenados en vuelo se refrescan al acabar su tanda.
-        predicate: ({ queryKey }) =>
-          queryKey[1] === groupId ||
-          !cliente.isMutating({ mutationKey: ["reordenar", queryKey[1]] }),
-      });
-      cliente.invalidateQueries({ queryKey: ["frecuentes"] });
+      if (tanda?.fallida) aplicarOrden(tanda.confirmado);
+      invalidar();
     },
   });
 }

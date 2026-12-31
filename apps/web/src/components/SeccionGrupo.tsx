@@ -272,13 +272,7 @@ function ListaFavoritos({
           favoritos={favoritos ?? []}
           listas={listas}
           copia={(f) => enlace(f)}
-          onReordenar={(id, orden) => {
-            setError(null);
-            // `mutateAsync` y no los callbacks de `mutate`, que solo avisan del último.
-            reordenar
-              .mutateAsync({ id, orden })
-              .catch(() => setError("No se pudo guardar el nuevo orden."));
-          }}
+          onReordenar={(id, orden) => reordenar.mutate({ id, orden })}
           onMenu={setMenu}
           onLevantar={onLevantar}
         >

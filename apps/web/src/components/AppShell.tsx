@@ -10,6 +10,7 @@ import { aplicarTema, leerTema, type Tema } from "../lib/tema.js";
 import { condicion, claveIcono } from "../lib/tiempo.js";
 import { PanelTiempo } from "./PanelTiempo.js";
 import { PanelCita } from "./PanelCita.js";
+import { AvisoGlobal } from "./AvisoGlobal.js";
 import { BotonIcono, claseIcono } from "./ui/BotonIcono.js";
 import {
   IconoAuto,
@@ -318,6 +319,7 @@ export function AppShell() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <Outlet />
       </main>
+      <AvisoGlobal />
     </div>
   );
 }

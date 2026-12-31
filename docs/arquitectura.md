@@ -84,9 +84,12 @@ Estilo sobrio con acentos de marca (paleta pine/ocre, heredada de `tolocharadio`
   nativo) cambia el nombre o el enlace. En «Frecuentes» solo ofrece abrir.
 - **Reordenado optimista**: `useReordenarFavorito` reescribe la caché del grupo
   con `moverEnLista` (`lib/orden.ts`) antes de enviar `orden` a la API. Los
-  reordenados seguidos de un grupo se envían de uno en uno (`scope`) y, al
-  terminar el último, se invalida la caché y, si alguno falló, se restaura el
-  último orden confirmado.
+  reordenados seguidos de un grupo se envían de uno en uno (`scope`). Mientras
+  queden pendientes, lo que `useBookmarks` lea del grupo se ordena igual
+  (`ordenarComo`); al terminar el último se invalida la caché y, si alguno falló,
+  se recupera el último orden confirmado. El aviso de error va a
+  `stores/avisos.ts` y lo pinta `AvisoGlobal` en `AppShell`, para que no se
+  pierda al cambiar de grupo o de página.
 - **Monogramas**: `lib/monograma.ts` (`tonoDe`) calcula un tono estable 0–7 por
   dominio (FNV-1a, sin `www.`); la paleta `--mono-0…7` y `--mono-fg` está en
   `index.css` para cada tema, con contraste AA.

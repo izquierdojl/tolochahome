@@ -11,3 +11,13 @@ export function moverEnLista<T extends { id: string; orden: number }>(
   copia.splice(destino, 0, elemento);
   return copia.map((e, orden) => ({ ...e, orden }));
 }
+
+/** Copia de `lista` en el orden de `referencia`; lo que no figure en ella queda al final. */
+export function ordenarComo<T extends { id: string; orden: number }>(
+  lista: T[],
+  referencia: { id: string }[],
+): T[] {
+  const puestos = new Map(referencia.map((e, i) => [e.id, i]));
+  const puesto = (e: T) => puestos.get(e.id) ?? referencia.length;
+  return [...lista].sort((a, b) => puesto(a) - puesto(b)).map((e, orden) => ({ ...e, orden }));
+}
