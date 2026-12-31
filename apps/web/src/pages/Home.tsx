@@ -6,6 +6,7 @@ import { useMotores } from "../hooks/useBusqueda.js";
 import { usePlegados } from "../hooks/usePlegados.js";
 import { useCrearFavorito, usePrevisualizar } from "../hooks/useBookmarks.js";
 import { esApiError } from "../lib/api.js";
+import { normalizarUrlEnlace } from "../lib/enlaces.js";
 import { BarraBusqueda } from "../components/BarraBusqueda.js";
 import { BotonIcono } from "../components/ui/BotonIcono.js";
 import { Campo, Selector } from "../components/ui/Campo.js";
@@ -29,32 +30,6 @@ import {
   IconoPlegar,
   IconoX,
 } from "../components/Iconos.js";
-
-function normalizarUrlEnlace(valor: string): string {
-  const entrada = valor.trim();
-  if (!entrada) throw new Error("Introduce una URL.");
-
-  const tieneEsquemaWeb = /^https?:\/\//i.test(entrada);
-  const esquemaNoWeb = /^[a-z][a-z\d+.-]*:(?!\d+(?:\/|$))/i.test(entrada);
-  const normalizada = tieneEsquemaWeb || esquemaNoWeb ? entrada : `https://${entrada}`;
-
-  let url: URL;
-  try {
-    url = new URL(normalizada);
-  } catch {
-    throw new Error("La URL no es válida.");
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("La URL debe usar http o https.");
-  }
-  const hostValido =
-    url.hostname.includes(".") ||
-    url.hostname.toLowerCase() === "localhost" ||
-    /^\[[\da-f:.]+\]$/i.test(url.hostname) ||
-    /^\d+(?:\.\d+){3}$/.test(url.hostname);
-  if (!hostValido) throw new Error("Introduce un dominio válido, como ejemplo.com.");
-  return url.toString();
-}
 
 function FormularioEnlaceRapido({
   grupos,
@@ -441,6 +416,13 @@ export function Home() {
     iniciarCambio(j > i ? -1 : 1, id);
   }
 
+  /** Un enlace se ha levantado: el resto del gesto es suyo y no desliza entre grupos. */
+  function cederGesto() {
+    toque.current = null;
+    arrastrandoH.current = false;
+    rebotar();
+  }
+
   function toqueInicio(e: React.TouchEvent) {
     if (e.touches.length !== 1 || fase.tipo !== "reposo") {
       toque.current = null;
@@ -581,9 +563,20 @@ export function Home() {
             >
               <div ref={panel} className="will-change-transform">
                 {grupoActivo.id === ID_FRECUENTES ? (
-                  <SeccionFrecuentes key={ID_FRECUENTES} modo={modo} variante="barra" />
+                  <SeccionFrecuentes
+                    key={ID_FRECUENTES}
+                    modo={modo}
+                    variante="barra"
+                    onLevantar={cederGesto}
+                  />
                 ) : (
-                  <SeccionGrupo key={grupoActivo.id} grupo={grupoActivo} modo={modo} variante="barra" />
+                  <SeccionGrupo
+                    key={grupoActivo.id}
+                    grupo={grupoActivo}
+                    modo={modo}
+                    variante="barra"
+                    onLevantar={cederGesto}
+                  />
                 )}
               </div>
             </div>

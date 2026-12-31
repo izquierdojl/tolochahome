@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Favorito } from "../hooks/useBookmarks.js";
-import { useRegistrarVisita } from "../hooks/useBookmarks.js";
+import { useAbrirFavorito } from "../lib/enlaces.js";
 import { ImagenFavorito, dominioDe } from "./ImagenFavorito.js";
 
 export type Apertura = "misma" | "nueva";
@@ -81,14 +81,16 @@ export function MosaicoFavorito({
   onEditar,
   onBorrar,
   soloLectura = false,
+  propsEnlace,
 }: {
   favorito: Favorito;
   apertura: Apertura;
   onEditar: () => void;
   onBorrar: () => void;
   soloLectura?: boolean;
+  propsEnlace?: React.AnchorHTMLAttributes<HTMLAnchorElement>;
 }) {
-  const registrarVisita = useRegistrarVisita();
+  const abrirFavorito = useAbrirFavorito();
   const dominio = dominioDe(favorito.url);
   const [tamano] = useState<TamanoEnlace>(() => leerTamano());
   const pequeno = tamano === "xxs" || tamano === "xs";
@@ -97,8 +99,7 @@ export function MosaicoFavorito({
     // La gestión (editar/borrar) vive en botones propios; el mosaico abre.
     if ((e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
-    registrarVisita.mutate(favorito.id);
-    window.open(favorito.url, apertura === "nueva" ? "_blank" : "_self", "noopener");
+    abrirFavorito(favorito, apertura);
   }
 
   // En la portada se eleva al pasar el puntero; en Gestión no, para no chocar con el arrastre.
@@ -109,10 +110,11 @@ export function MosaicoFavorito({
   return (
     <div className="min-w-0">
       <a
+        {...propsEnlace}
         href={favorito.url}
         title={`${favorito.titulo} — ${dominio}`}
         onClick={abrir}
-        className={`block overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm transition duration-150 hover:border-brand hover:shadow-md focus-visible:border-brand focus-visible:shadow-md ${elevar}`}
+        className={`block overflow-hidden rounded-xl border border-line bg-surface-raised shadow-sm transition duration-150 hover:border-brand hover:shadow-md focus-visible:border-brand focus-visible:shadow-md ${elevar} ${propsEnlace?.className ?? ""}`}
       >
         <span className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-surface-soft">
           <ImagenFavorito favorito={favorito} variante="mosaico" faviconPequeno={pequeno} />

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, esApiError } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
+import { moverEnLista } from "../lib/orden.js";
 
 export interface Favorito {
   id: string;
@@ -62,6 +63,7 @@ function useInvalidar() {
   return () => {
     cliente.invalidateQueries({ queryKey: ["favoritos"] });
     cliente.invalidateQueries({ queryKey: ["grupos"] });
+    cliente.invalidateQueries({ queryKey: ["frecuentes"] });
   };
 }
 
@@ -113,7 +115,68 @@ export function useBorrarFavorito() {
   });
 }
 
-export function useRegistrarVisita() {  return useMutation({
+/** Por grupo con reordenados pendientes: orden confirmado por el servidor y si alguno falló. */
+const tandas = new Map<string, { confirmado: Favorito[]; fallida: boolean }>();
+
+/**
+ * Reordena dentro de un grupo mostrando el nuevo orden antes de que responda el servidor.
+ * Los reordenados seguidos forman una tanda: se envían de uno en uno y la caché solo se
+ * restaura o se invalida cuando termina el último, para no pisar los que siguen en vuelo.
+ */
+export function useReordenarFavorito(groupId: string) {
+  const cliente = useQueryClient();
+  const clave = ["favoritos", groupId];
+  const mutationKey = ["reordenar", groupId];
+  return useMutation({
+    mutationKey,
+    scope: { id: `reordenar-${groupId}` },
+    mutationFn: ({ id, orden }: { id: string; orden: number }) =>
+      conSesion((token) =>
+        api<{ favorito: Favorito }>(`/api/v1/bookmarks/${id}`, {
+          method: "PUT",
+          body: { orden },
+          token,
+        }),
+      ),
+    onMutate: async ({ id, orden }) => {
+      // Se cancela antes de escribir: cancelar después revertiría el orden optimista.
+      const cancelacion = cliente.cancelQueries({ queryKey: clave });
+      const previo = cliente.getQueryData<{ favoritos: Favorito[] }>(clave);
+      if (previo) {
+        if (cliente.isMutating({ mutationKey }) === 1) {
+          tandas.set(groupId, { confirmado: previo.favoritos, fallida: false });
+        }
+        cliente.setQueryData(clave, { favoritos: moverEnLista(previo.favoritos, id, orden) });
+      }
+      await cancelacion;
+    },
+    onSuccess: (_datos, { id, orden }) => {
+      const tanda = tandas.get(groupId);
+      if (tanda) tanda.confirmado = moverEnLista(tanda.confirmado, id, orden);
+    },
+    onError: () => {
+      const tanda = tandas.get(groupId);
+      if (tanda) tanda.fallida = true;
+    },
+    onSettled: () => {
+      if (cliente.isMutating({ mutationKey }) !== 1) return;
+      const tanda = tandas.get(groupId);
+      tandas.delete(groupId);
+      if (tanda?.fallida) cliente.setQueryData(clave, { favoritos: tanda.confirmado });
+      cliente.invalidateQueries({
+        queryKey: ["favoritos"],
+        // Los demás grupos con reordenados en vuelo se refrescan al acabar su tanda.
+        predicate: ({ queryKey }) =>
+          queryKey[1] === groupId ||
+          !cliente.isMutating({ mutationKey: ["reordenar", queryKey[1]] }),
+      });
+      cliente.invalidateQueries({ queryKey: ["frecuentes"] });
+    },
+  });
+}
+
+export function useRegistrarVisita() {
+  return useMutation({
     mutationFn: (id: string) =>
       conSesion((token) => api(`/api/v1/bookmarks/${id}/visita`, { method: "POST", token })),
   });

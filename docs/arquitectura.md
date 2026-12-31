@@ -60,13 +60,33 @@ Estilo sobrio con acentos de marca (paleta pine/ocre, heredada de `tolocharadio`
   `Tarjeta` (`CLASE_TARJETA`), `Campo`/`Selector` (`CLASE_CAMPO`) y `Alerta`
   (`role="alert"` en color de peligro).
 - **Paneles emergentes**: `hooks/usePopover.ts` gestiona apertura, Escape (con
-  devolución del foco) y clic fuera.
+  devolución del foco) y clic fuera. Es para paneles anclados a un botón; el menú
+  de acciones de los enlaces no lo usa.
 - **Speed dial**: los mosaicos se colocan en una rejilla `auto-fill`
   (`CLASE_REJILLA` en `MosaicoFavorito.tsx`) cuyo ancho mínimo de columna es
   `--tile`, fijado por `estiloRejilla(tamaño)` según «Tamaño de enlaces»
   (de 4rem a 9rem). El mosaico es una tarjeta con área de imagen 4:3: imagen
   propia, favicon sobre `surface-soft` o monograma. En la portada se eleva al
   pasar el puntero; en Gestión no, para no interferir con el arrastre.
+- **Gestos sobre los enlaces de la portada** (umbrales en `lib/gestos.ts`): el
+  toque corto abre; el movimiento inmediato desplaza la página o cambia de grupo;
+  la pulsación larga (400 ms, tolerancia 8 px) levanta el enlace. Con ratón se
+  arrastra a partir de 6 px. Cada grupo tiene su `DndContext`
+  (`ListaArrastrable`), así que no se mueve entre grupos, y la copia arrastrada
+  (`DragOverlay`) va en un portal a `body`. Al levantar un enlace,
+  `onLevantar` anula el deslizamiento entre grupos de `Home.tsx`.
+  «Frecuentes» no se reordena: `hooks/useGestosEnlace.ts` detecta allí la
+  pulsación larga, y en todos los enlaces anula el arrastre y el menú nativos.
+  `suprimirSiguienteClick()` evita que el click final abra el enlace.
+- **Menú de acciones**: `MenuFavorito` (`role="menu"`) se abre al soltar una
+  pulsación larga sin mover, con clic derecho, tecla de menú o `Shift+F10`. Su
+  fondo transparente recoge los toques de fuera. `DialogoFavorito` (`<dialog>`
+  nativo) cambia el nombre o el enlace. En «Frecuentes» solo ofrece abrir.
+- **Reordenado optimista**: `useReordenarFavorito` reescribe la caché del grupo
+  con `moverEnLista` (`lib/orden.ts`) antes de enviar `orden` a la API. Los
+  reordenados seguidos de un grupo se envían de uno en uno (`scope`) y, al
+  terminar el último, se invalida la caché y, si alguno falló, se restaura el
+  último orden confirmado.
 - **Monogramas**: `lib/monograma.ts` (`tonoDe`) calcula un tono estable 0–7 por
   dominio (FNV-1a, sin `www.`); la paleta `--mono-0…7` y `--mono-fg` está en
   `index.css` para cada tema, con contraste AA.
