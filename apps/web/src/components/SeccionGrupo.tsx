@@ -9,10 +9,10 @@ import {
 } from "../hooks/useBookmarks.js";
 import { useGestosEnlace, type AnclaMenu } from "../hooks/useGestosEnlace.js";
 import { esApiError } from "../lib/api.js";
+import { useAvisosStore } from "../stores/avisos.js";
 import { DialogoFavorito, type CampoEditable } from "./DialogoFavorito.js";
 import { EnlaceArrastrable, ListaArrastrable } from "./ListaArrastrable.js";
 import { MenuFavorito, type OpcionMenu } from "./MenuFavorito.js";
-import { Alerta } from "./ui/Alerta.js";
 import {
   CLASE_REJILLA,
   MosaicoFavorito,
@@ -175,10 +175,12 @@ function ListaFavoritos({
   const editable = groupId !== undefined;
   const abrirFavorito = useAbrirFavorito();
   const reordenar = useReordenarFavorito(groupId ?? "");
-  const borrar = useBorrarFavorito();
+  const borrar = useBorrarFavorito((err) => {
+    const texto = esApiError(err) ? err.mensaje : "No se pudo eliminar el enlace.";
+    useAvisosStore.getState().avisar("borrado", texto);
+  });
   const [menu, setMenu] = useState<AnclaMenu | null>(null);
   const [dialogo, setDialogo] = useState<{ favorito: Favorito; campo: CampoEditable } | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const { propsEnlace, levantado } = useGestosEnlace({
     pulsacionLarga: !editable,
     onMenu: setMenu,
@@ -190,14 +192,10 @@ function ListaFavoritos({
     setMenu(null);
   }
 
-  async function eliminar(favorito: Favorito) {
+  function eliminar(favorito: Favorito) {
     if (!window.confirm(`¿Eliminar «${favorito.titulo}»?`)) return;
-    setError(null);
-    try {
-      await borrar.mutateAsync(favorito.id);
-    } catch (err) {
-      setError(esApiError(err) ? err.mensaje : "No se pudo eliminar el enlace.");
-    }
+    useAvisosStore.getState().cerrar("borrado");
+    borrar.mutate(favorito.id);
   }
 
   function opcionesMenu(favorito: Favorito): OpcionMenu[] {
@@ -214,7 +212,7 @@ function ListaFavoritos({
       ...abrir,
       { etiqueta: "Cambiar nombre", onElegir: elegir(() => setDialogo({ favorito, campo: "titulo" })) },
       { etiqueta: "Cambiar enlace", onElegir: elegir(() => setDialogo({ favorito, campo: "url" })) },
-      { etiqueta: "Eliminar", peligro: true, onElegir: elegir(() => void eliminar(favorito)) },
+      { etiqueta: "Eliminar", peligro: true, onElegir: elegir(() => eliminar(favorito)) },
     ];
   }
 
@@ -266,7 +264,6 @@ function ListaFavoritos({
           Cargando…
         </p>
       )}
-      {error && <Alerta className="mt-2">{error}</Alerta>}
       {editable ? (
         <ListaArrastrable
           favoritos={favoritos ?? []}

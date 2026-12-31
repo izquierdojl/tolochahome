@@ -117,12 +117,14 @@ export function useEditarFavorito() {
   });
 }
 
-export function useBorrarFavorito() {
+/** `alFallar` se ejecuta aunque el componente que borra ya se haya desmontado. */
+export function useBorrarFavorito(alFallar?: (error: unknown) => void) {
   const invalidar = useInvalidar();
   return useMutation({
     mutationFn: (id: string) =>
       conSesion((token) => api(`/api/v1/bookmarks/${id}`, { method: "DELETE", token })),
     onSuccess: invalidar,
+    onError: alFallar,
   });
 }
 
@@ -162,7 +164,7 @@ export function useReordenarFavorito(groupId: string) {
       if (!tanda || cliente.isMutating({ mutationKey }) === 1) {
         tanda = { deseado: previo, confirmado: previo, fallida: false };
         tandas.set(groupId, tanda);
-        useAvisosStore.getState().cerrar();
+        useAvisosStore.getState().cerrar("orden");
       }
       tanda.deseado = moverEnLista(previo, id, orden);
       aplicarOrden(tanda.deseado);
@@ -175,7 +177,7 @@ export function useReordenarFavorito(groupId: string) {
       const tanda = tandas.get(groupId);
       if (tanda) tanda.fallida = true;
       // Aquí y no en el componente, que puede haberse desmontado.
-      useAvisosStore.getState().avisar("No se pudo guardar el nuevo orden.");
+      useAvisosStore.getState().avisar("orden", "No se pudo guardar el nuevo orden.");
     },
     onSettled: () => {
       if (cliente.isMutating({ mutationKey }) !== 1) return;

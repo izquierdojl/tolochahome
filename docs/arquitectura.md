@@ -87,8 +87,9 @@ Estilo sobrio con acentos de marca (paleta pine/ocre, heredada de `tolocharadio`
   reordenados seguidos de un grupo se envían de uno en uno (`scope`). Mientras
   queden pendientes, lo que `useBookmarks` lea del grupo se ordena igual
   (`ordenarComo`); al terminar el último se invalida la caché y, si alguno falló,
-  se recupera el último orden confirmado. El aviso de error va a
-  `stores/avisos.ts` y lo pinta `AvisoGlobal` en `AppShell`, para que no se
+  se recupera el último orden confirmado. Los errores de reordenar y de eliminar
+  desde la portada van a `stores/avisos.ts`, un aviso por origen, y los pinta
+  `AvisoGlobal` en `AppShell`, para que no se
   pierda al cambiar de grupo o de página.
 - **Monogramas**: `lib/monograma.ts` (`tonoDe`) calcula un tono estable 0–7 por
   dominio (FNV-1a, sin `www.`); la paleta `--mono-0…7` y `--mono-fg` está en
