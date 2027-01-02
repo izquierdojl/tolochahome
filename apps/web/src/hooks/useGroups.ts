@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, esApiError } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
+import { conSesion } from "../lib/sesion.js";
 
 export interface Grupo {
   id: string;
@@ -11,22 +12,6 @@ export interface Grupo {
 }
 
 const CLAVE = ["grupos"];
-
-/** Llama a la API con el access en memoria; si caducó, renueva una vez y reintenta. */
-async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T> {
-  const token = useAuthStore.getState().accessToken;
-  if (!token) throw { status: 401, codigo: "NO_AUTORIZADO", mensaje: "Sin sesión" };
-  try {
-    return await peticion(token);
-  } catch (err) {
-    if (!esApiError(err) || err.status !== 401) throw err;
-    const ok = await useAuthStore.getState().renovar();
-    if (!ok) throw err;
-    const nuevo = useAuthStore.getState().accessToken;
-    if (!nuevo) throw err;
-    return peticion(nuevo);
-  }
-}
 
 export function useGroups() {
   const estado = useAuthStore((s) => s.estado);

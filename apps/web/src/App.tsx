@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell.js";
 import { useAuthStore } from "./stores/auth.js";
+import { useSesionesTerminadas } from "./lib/sesion.js";
 import { Home } from "./pages/Home.js";
 import { Gestion } from "./pages/Gestion.js";
 import { Feeds } from "./pages/Feeds.js";
@@ -24,10 +25,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  // Al terminar una sesión se remonta todo: nada de lo que mostraba sigue montado.
+  const sesion = useSesionesTerminadas();
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<AppShell />}>
+        <Route element={<AppShell key={sesion} />}>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, esApiError } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import { moverEnLista, ordenarComo } from "../lib/orden.js";
 import { useAvisosStore } from "../stores/avisos.js";
-import { alCambiarDeUsuario, sesionActual } from "../lib/sesion.js";
+import { alCambiarDeUsuario, conSesion, sesionActual } from "../lib/sesion.js";
 
 export interface Favorito {
   id: string;
@@ -13,24 +13,6 @@ export interface Favorito {
   orden: number;
   visitas: number;
   imagen: string | null;
-}
-
-/** Llama a la API con el access en memoria; si caducó, renueva una vez y reintenta. */
-async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T> {
-  const sesion = sesionActual();
-  const token = useAuthStore.getState().accessToken;
-  if (!token) throw { status: 401, codigo: "NO_AUTORIZADO", mensaje: "Sin sesión" };
-  try {
-    return await peticion(token);
-  } catch (err) {
-    // Si la sesión ya es otra, ni se renueva ni se repite con el token del usuario nuevo.
-    if (!esApiError(err) || err.status !== 401 || sesion !== sesionActual()) throw err;
-    const ok = await useAuthStore.getState().renovar();
-    if (!ok || sesion !== sesionActual()) throw err;
-    const nuevo = useAuthStore.getState().accessToken;
-    if (!nuevo) throw err;
-    return peticion(nuevo);
-  }
 }
 
 /**

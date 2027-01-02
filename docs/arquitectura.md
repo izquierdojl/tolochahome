@@ -22,6 +22,11 @@ En desarrollo, Vite hace proxy de `/api` a la API.
   `weather_locations`, `feeds`, `feed_settings`).
 - **Sesiones**: access token JWT (15 min) en memoria + cookie httpOnly
   `tolocha-refresh` rotatoria. `REGISTRATION_ENABLED=false` cierra el alta.
+- **Aislamiento entre sesiones** (web, `lib/sesion.ts`): al salir, caducar o
+  cambiar de usuario, `aislarSesiones` descarta las consultas privadas (todas
+  salvo `salud`, `cita` y `sesion`) y las mutaciones en espera, y `AppShell` se
+  remonta. `conSesion`, el único reintento tras un `401`, no repite una petición
+  si la sesión ya es otra. Los hooks con datos del usuario deben usarlo.
 - **Startpage**: grupos + speed dial de favoritos con previsualización
   (favicon / og:image o inicial), contador de visitas, búsqueda directa
   (Google, Wikipedia, DuckDuckGo + personalizados), lector rápido de feeds
