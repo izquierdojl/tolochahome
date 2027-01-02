@@ -15,3 +15,6 @@ Thumbs.db
 
 # Preferencias locales de Claude Code
 .claude/settings.local.json
+
+# Configuración SDD local
+sdd.config.yaml
