@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { esApiError } from "./api.js";
 import { useAuthStore } from "../stores/auth.js";
+import { useAvisosStore } from "../stores/avisos.js";
 
 /**
  * Lo que una sesión tiene en memoria o a medias no pasa a la siguiente. Observa el
@@ -33,11 +34,12 @@ export function useSesionesTerminadas(): number {
 /** Claves de consulta que no son de un usuario: cualquier otra se descarta. */
 const PUBLICAS = new Set<unknown>(["salud", "cita", "sesion"]);
 
-/** Al terminar una sesión descarta sus datos y las mutaciones que aún no se han enviado. */
+/** Al terminar una sesión descarta sus datos, avisos y mutaciones aún sin enviar. */
 export function aislarSesiones(cliente: QueryClient) {
   alCambiarDeUsuario(() => {
+    useAvisosStore.getState().vaciar();
     cliente.removeQueries({ predicate: ({ queryKey }) => !PUBLICAS.has(queryKey[0]) });
-    // En espera (sin red): si se reanudaran, saldrían con el token del usuario nuevo.
+    // En cola (`scope`) o sin red: si se reanudaran, saldrían con el token del usuario nuevo.
     const mutaciones = cliente.getMutationCache();
     for (const mutacion of mutaciones.getAll()) {
       if (mutacion.state.isPaused) mutaciones.remove(mutacion);

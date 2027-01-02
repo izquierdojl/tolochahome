@@ -1,7 +1,18 @@
 import { useState } from "react";
 import type { Grupo } from "../hooks/useGroups.js";
 import type { Favorito } from "../hooks/useBookmarks.js";
-import { useBookmarks, useFrecuentes, useRegistrarVisita } from "../hooks/useBookmarks.js";
+import {
+  useBookmarks,
+  useBorrarFavorito,
+  useFrecuentes,
+  useReordenarFavorito,
+} from "../hooks/useBookmarks.js";
+import { useGestosEnlace, type AnclaMenu } from "../hooks/useGestosEnlace.js";
+import { esApiError } from "../lib/api.js";
+import { useAvisosStore } from "../stores/avisos.js";
+import { DialogoFavorito, type CampoEditable } from "./DialogoFavorito.js";
+import { EnlaceArrastrable, ListaArrastrable } from "./ListaArrastrable.js";
+import { MenuFavorito, type OpcionMenu } from "./MenuFavorito.js";
 import {
   CLASE_REJILLA,
   MosaicoFavorito,
@@ -12,6 +23,7 @@ import {
   type Apertura,
 } from "../components/MosaicoFavorito.js";
 import { ImagenFavorito, dominioDe } from "../components/ImagenFavorito.js";
+import { useAbrirFavorito } from "../lib/enlaces.js";
 import { IconoAbrirTodos, IconoChevron } from "./Iconos.js";
 import { BotonIcono } from "./ui/BotonIcono.js";
 import { Tarjeta } from "./ui/Tarjeta.js";
@@ -19,22 +31,33 @@ import { Tarjeta } from "./ui/Tarjeta.js";
 /** Máximo de marcadores fantasma por sección mientras carga. */
 const MAX_FANTASMAS = 8;
 
-function FilaFavorito({ favorito, apertura }: { favorito: Favorito; apertura: Apertura }) {
-  const registrarVisita = useRegistrarVisita();
+/** Sin selección ni menú de enlace de iOS: la pulsación larga es de la portada. */
+const CLASE_SIN_NATIVO = "select-none [-webkit-touch-callout:none]";
+
+function FilaFavorito({
+  favorito,
+  apertura,
+  propsEnlace,
+}: {
+  favorito: Favorito;
+  apertura: Apertura;
+  propsEnlace?: React.AnchorHTMLAttributes<HTMLAnchorElement>;
+}) {
+  const abrirFavorito = useAbrirFavorito();
   const dominio = dominioDe(favorito.url);
 
   function abrir(e: React.MouseEvent) {
     e.preventDefault();
-    registrarVisita.mutate(favorito.id);
-    window.open(favorito.url, apertura === "nueva" ? "_blank" : "_self", "noopener");
+    abrirFavorito(favorito, apertura);
   }
 
   return (
     <a
+      {...propsEnlace}
       href={favorito.url}
       onClick={abrir}
       title={`${favorito.titulo} — ${dominio}`}
-      className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 text-soft transition-colors hover:bg-surface-soft hover:text-foreground"
+      className={`flex min-h-[44px] items-center gap-3 rounded-lg px-2 text-soft transition-colors hover:bg-surface-soft hover:text-foreground ${propsEnlace?.className ?? ""}`}
     >
       <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-soft">
         <ImagenFavorito favorito={favorito} variante="fila" />
@@ -124,7 +147,10 @@ function BotonAbrirTodos({
   );
 }
 
-/** Cuerpo de una sección: mosaicos o filas en solo lectura, con su carga y su estado vacío. */
+/**
+ * Cuerpo de una sección: mosaicos o filas, con su carga, su estado vacío y las
+ * acciones bajo demanda. Con `groupId` se reordenan y el menú permite editarlos.
+ */
 function ListaFavoritos({
   favoritos,
   pendiente,
@@ -132,6 +158,8 @@ function ListaFavoritos({
   listas,
   apertura,
   vacio,
+  groupId,
+  onLevantar,
 }: {
   favoritos: Favorito[] | undefined;
   pendiente: boolean;
@@ -139,9 +167,96 @@ function ListaFavoritos({
   listas: boolean;
   apertura: Apertura;
   vacio: string;
+  groupId?: string;
+  onLevantar?: () => void;
 }) {
   const [tamano] = useState(() => leerTamano());
   const cargando = pendiente && !favoritos;
+  const editable = groupId !== undefined;
+  const abrirFavorito = useAbrirFavorito();
+  const reordenar = useReordenarFavorito(groupId ?? "");
+  const borrar = useBorrarFavorito((err) => {
+    const motivo = esApiError(err) ? `: ${err.mensaje}` : ".";
+    const texto = `No se pudo eliminar el enlace${motivo}`;
+    useAvisosStore.getState().avisar("borrado", texto);
+  });
+  const [menu, setMenu] = useState<AnclaMenu | null>(null);
+  const [dialogo, setDialogo] = useState<{ favorito: Favorito; campo: CampoEditable } | null>(null);
+  const { propsEnlace, levantado } = useGestosEnlace({
+    pulsacionLarga: !editable,
+    onMenu: setMenu,
+    onLevantar,
+  });
+
+  function cerrarMenu() {
+    menu?.enlace.focus({ preventScroll: true });
+    setMenu(null);
+  }
+
+  function eliminar(favorito: Favorito) {
+    if (!window.confirm(`¿Eliminar «${favorito.titulo}»?`)) return;
+    useAvisosStore.getState().cerrar("borrado");
+    borrar.mutate(favorito.id);
+  }
+
+  function opcionesMenu(favorito: Favorito): OpcionMenu[] {
+    const elegir = (accion: () => void) => () => {
+      cerrarMenu();
+      accion();
+    };
+    const abrir: OpcionMenu[] = [
+      { etiqueta: "Abrir en esta pestaña", onElegir: elegir(() => abrirFavorito(favorito, "misma")) },
+      { etiqueta: "Abrir en otra pestaña", onElegir: elegir(() => abrirFavorito(favorito, "nueva")) },
+    ];
+    if (!editable) return abrir;
+    return [
+      ...abrir,
+      { etiqueta: "Cambiar nombre", onElegir: elegir(() => setDialogo({ favorito, campo: "titulo" })) },
+      { etiqueta: "Cambiar enlace", onElegir: elegir(() => setDialogo({ favorito, campo: "url" })) },
+      { etiqueta: "Eliminar", peligro: true, onElegir: elegir(() => eliminar(favorito)) },
+    ];
+  }
+
+  function enlace(f: Favorito, props?: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+    return listas ? (
+      <FilaFavorito favorito={f} apertura={apertura} propsEnlace={props} />
+    ) : (
+      <MosaicoFavorito
+        favorito={f}
+        apertura={apertura}
+        onEditar={() => undefined}
+        onBorrar={() => undefined}
+        soloLectura
+        propsEnlace={props}
+      />
+    );
+  }
+
+  const elementos = favoritos?.map((f) => {
+    const contenido = enlace(f, { ...propsEnlace(f), className: CLASE_SIN_NATIVO });
+    return editable ? (
+      <EnlaceArrastrable key={f.id} id={f.id}>
+        {contenido}
+      </EnlaceArrastrable>
+    ) : (
+      <div
+        key={f.id}
+        className={`min-w-0 rounded-xl transition-transform ${levantado === f.id ? "scale-105 ring-2 ring-brand" : ""}`}
+      >
+        {contenido}
+      </div>
+    );
+  });
+
+  const rejilla = (
+    <div
+      className={listas ? "mt-2 space-y-0.5" : `mt-3 ${CLASE_REJILLA}`}
+      style={listas ? undefined : estiloRejilla(tamano)}
+    >
+      {cargando && <Fantasmas cantidad={fantasmas} listas={listas} />}
+      {elementos}
+    </div>
+  );
 
   return (
     <div className="pb-2">
@@ -150,27 +265,37 @@ function ListaFavoritos({
           Cargando…
         </p>
       )}
-      <div
-        className={listas ? "mt-2 space-y-0.5" : `mt-3 ${CLASE_REJILLA}`}
-        style={listas ? undefined : estiloRejilla(tamano)}
-      >
-        {cargando && <Fantasmas cantidad={fantasmas} listas={listas} />}
-        {favoritos?.map((f) =>
-          listas ? (
-            <FilaFavorito key={f.id} favorito={f} apertura={apertura} />
-          ) : (
-            <MosaicoFavorito
-              key={f.id}
-              favorito={f}
-              apertura={apertura}
-              onEditar={() => undefined}
-              onBorrar={() => undefined}
-              soloLectura
-            />
-          ),
-        )}
-      </div>
+      {editable ? (
+        <ListaArrastrable
+          favoritos={favoritos ?? []}
+          listas={listas}
+          copia={(f) => enlace(f)}
+          onReordenar={(id, orden) => reordenar.mutate({ id, orden })}
+          onMenu={setMenu}
+          onLevantar={onLevantar}
+        >
+          {rejilla}
+        </ListaArrastrable>
+      ) : (
+        rejilla
+      )}
       {favoritos?.length === 0 && <p className="text-sm text-muted">{vacio}</p>}
+      {menu && (
+        <MenuFavorito
+          titulo={menu.favorito.titulo}
+          x={menu.x}
+          y={menu.y}
+          opciones={opcionesMenu(menu.favorito)}
+          onCerrar={cerrarMenu}
+        />
+      )}
+      {dialogo && (
+        <DialogoFavorito
+          favorito={dialogo.favorito}
+          campo={dialogo.campo}
+          onCerrar={() => setDialogo(null)}
+        />
+      )}
     </div>
   );
 }
@@ -205,12 +330,14 @@ export function SeccionGrupo({
   plegado = false,
   alternarPlegado,
   variante = "seccion",
+  onLevantar,
 }: {
   grupo: Grupo;
   modo: ModoEnlace;
   plegado?: boolean;
   alternarPlegado?: () => void;
   variante?: "seccion" | "barra";
+  onLevantar?: () => void;
 }) {
   const favoritos = useBookmarks(grupo.id);
   const apertura = leerApertura();
@@ -277,23 +404,27 @@ export function SeccionGrupo({
           listas={listas}
           apertura={apertura}
           vacio="Sin favoritos todavía."
+          groupId={grupo.id}
+          onLevantar={onLevantar}
         />
       </Persiana>
     </Tarjeta>
   );
 }
 
-/** Sección «Frecuentes»: vista derivada por visitas, de solo lectura y sin «Abrir todos». */
+/** Sección «Frecuentes»: vista derivada por visitas; ni se edita, ni se reordena, ni tiene «Abrir todos». */
 export function SeccionFrecuentes({
   modo,
   plegado = false,
   alternarPlegado,
   variante = "seccion",
+  onLevantar,
 }: {
   modo: ModoEnlace;
   plegado?: boolean;
   alternarPlegado?: () => void;
   variante?: "seccion" | "barra";
+  onLevantar?: () => void;
 }) {
   const frecuentes = useFrecuentes();
   const apertura = leerApertura();
@@ -336,6 +467,7 @@ export function SeccionFrecuentes({
           listas={listas}
           apertura={apertura}
           vacio="Aún no hay enlaces frecuentes."
+          onLevantar={onLevantar}
         />
       </Persiana>
     </Tarjeta>
