@@ -11,6 +11,7 @@ export const useAvisosStore = create<{
   avisos: Partial<Record<OrigenAviso, string>>;
   avisar: (origen: OrigenAviso, texto: string) => void;
   cerrar: (origen: OrigenAviso) => void;
+  vaciar: () => void;
 }>()((set) => ({
   avisos: {},
   avisar: (origen, texto) => set((s) => ({ avisos: { ...s.avisos, [origen]: texto } })),
@@ -20,4 +21,5 @@ export const useAvisosStore = create<{
       delete avisos[origen];
       return { avisos };
     }),
+  vaciar: () => set({ avisos: {} }),
 }));

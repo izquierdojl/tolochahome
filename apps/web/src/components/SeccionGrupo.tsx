@@ -176,7 +176,8 @@ function ListaFavoritos({
   const abrirFavorito = useAbrirFavorito();
   const reordenar = useReordenarFavorito(groupId ?? "");
   const borrar = useBorrarFavorito((err) => {
-    const texto = esApiError(err) ? err.mensaje : "No se pudo eliminar el enlace.";
+    const motivo = esApiError(err) ? `: ${err.mensaje}` : ".";
+    const texto = `No se pudo eliminar el enlace${motivo}`;
     useAvisosStore.getState().avisar("borrado", texto);
   });
   const [menu, setMenu] = useState<AnclaMenu | null>(null);

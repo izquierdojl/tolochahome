@@ -3,6 +3,7 @@ import { api, esApiError } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import { moverEnLista, ordenarComo } from "../lib/orden.js";
 import { useAvisosStore } from "../stores/avisos.js";
+import { alCambiarDeUsuario, sesionActual } from "../lib/sesion.js";
 
 export interface Favorito {
   id: string;
@@ -16,14 +17,16 @@ export interface Favorito {
 
 /** Llama a la API con el access en memoria; si caducó, renueva una vez y reintenta. */
 async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T> {
+  const sesion = sesionActual();
   const token = useAuthStore.getState().accessToken;
   if (!token) throw { status: 401, codigo: "NO_AUTORIZADO", mensaje: "Sin sesión" };
   try {
     return await peticion(token);
   } catch (err) {
-    if (!esApiError(err) || err.status !== 401) throw err;
+    // Si la sesión ya es otra, ni se renueva ni se repite con el token del usuario nuevo.
+    if (!esApiError(err) || err.status !== 401 || sesion !== sesionActual()) throw err;
     const ok = await useAuthStore.getState().renovar();
-    if (!ok) throw err;
+    if (!ok || sesion !== sesionActual()) throw err;
     const nuevo = useAuthStore.getState().accessToken;
     if (!nuevo) throw err;
     return peticion(nuevo);
@@ -35,6 +38,7 @@ async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T>
  * confirmado por el servidor y si alguno falló.
  */
 const tandas = new Map<string, { deseado: Favorito[]; confirmado: Favorito[]; fallida: boolean }>();
+alCambiarDeUsuario(() => tandas.clear());
 
 export function useBookmarks(groupId?: string) {
   const estado = useAuthStore((s) => s.estado);
@@ -123,8 +127,11 @@ export function useBorrarFavorito(alFallar?: (error: unknown) => void) {
   return useMutation({
     mutationFn: (id: string) =>
       conSesion((token) => api(`/api/v1/bookmarks/${id}`, { method: "DELETE", token })),
+    onMutate: () => ({ sesion: sesionActual() }),
     onSuccess: invalidar,
-    onError: alFallar,
+    onError: (error, _id, contexto) => {
+      if (contexto?.sesion === sesionActual()) alFallar?.(error);
+    },
   });
 }
 
@@ -158,8 +165,9 @@ export function useReordenarFavorito(groupId: string) {
         }),
       ),
     onMutate: ({ id, orden }) => {
+      const contexto = { sesion: sesionActual() };
       const previo = cliente.getQueryData<{ favoritos: Favorito[] }>(clave)?.favoritos;
-      if (!previo) return;
+      if (!previo) return contexto;
       let tanda = tandas.get(groupId);
       if (!tanda || cliente.isMutating({ mutationKey }) === 1) {
         tanda = { deseado: previo, confirmado: previo, fallida: false };
@@ -168,18 +176,23 @@ export function useReordenarFavorito(groupId: string) {
       }
       tanda.deseado = moverEnLista(previo, id, orden);
       aplicarOrden(tanda.deseado);
+      return contexto;
     },
-    onSuccess: (_datos, { id, orden }) => {
+    // Lo que termine después de cambiar de usuario no toca tandas ni avisos.
+    onSuccess: (_datos, { id, orden }, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
       const tanda = tandas.get(groupId);
       if (tanda) tanda.confirmado = moverEnLista(tanda.confirmado, id, orden);
     },
-    onError: () => {
+    onError: (_error, _variables, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
       const tanda = tandas.get(groupId);
       if (tanda) tanda.fallida = true;
       // Aquí y no en el componente, que puede haberse desmontado.
       useAvisosStore.getState().avisar("orden", "No se pudo guardar el nuevo orden.");
     },
-    onSettled: () => {
+    onSettled: (_datos, _error, _variables, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
       if (cliente.isMutating({ mutationKey }) !== 1) return;
       const tanda = tandas.get(groupId);
       tandas.delete(groupId);

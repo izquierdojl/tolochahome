@@ -91,6 +91,9 @@ Estilo sobrio con acentos de marca (paleta pine/ocre, heredada de `tolocharadio`
   desde la portada van a `stores/avisos.ts`, un aviso por origen, y los pinta
   `AvisoGlobal` en `AppShell`, para que no se
   pierda al cambiar de grupo o de página.
+- **Cambio de usuario** (`lib/sesion.ts`): al salir, caducar la sesión o entrar
+  otra cuenta se vacían avisos y tandas y se descartan las mutaciones sin enviar;
+  lo que estaba en vuelo no publica errores ni se reintenta con el token nuevo.
 - **Monogramas**: `lib/monograma.ts` (`tonoDe`) calcula un tono estable 0–7 por
   dominio (FNV-1a, sin `www.`); la paleta `--mono-0…7` y `--mono-fg` está en
   `index.css` para cada tema, con contraste AA.
