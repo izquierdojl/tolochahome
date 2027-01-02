@@ -87,7 +87,9 @@ export function ImagenFavorito({
   const clases = CLASES[variante];
 
   if (imagenPropia) {
-    return <img src={imagenPropia} alt="" loading="lazy" className={clases.propia} />;
+    return (
+      <img src={imagenPropia} alt="" loading="lazy" draggable={false} className={clases.propia} />
+    );
   }
   if (!sinFavicon) {
     return (
@@ -95,6 +97,7 @@ export function ImagenFavorito({
         src={`https://${dominio}/favicon.ico`}
         alt=""
         loading="lazy"
+        draggable={false}
         width={32}
         height={32}
         className={variante === "mosaico" && faviconPequeno ? "h-6 w-6 object-contain" : clases.favicon}

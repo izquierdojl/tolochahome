@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, esApiError } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { useAuthStore } from "../stores/auth.js";
+import { moverEnLista, ordenarComo } from "../lib/orden.js";
+import { useAvisosStore } from "../stores/avisos.js";
+import { alCambiarDeUsuario, conSesion, sesionActual } from "../lib/sesion.js";
 
 export interface Favorito {
   id: string;
@@ -12,34 +15,29 @@ export interface Favorito {
   imagen: string | null;
 }
 
-/** Llama a la API con el access en memoria; si caducó, renueva una vez y reintenta. */
-async function conSesion<T>(peticion: (token: string) => Promise<T>): Promise<T> {
-  const token = useAuthStore.getState().accessToken;
-  if (!token) throw { status: 401, codigo: "NO_AUTORIZADO", mensaje: "Sin sesión" };
-  try {
-    return await peticion(token);
-  } catch (err) {
-    if (!esApiError(err) || err.status !== 401) throw err;
-    const ok = await useAuthStore.getState().renovar();
-    if (!ok) throw err;
-    const nuevo = useAuthStore.getState().accessToken;
-    if (!nuevo) throw err;
-    return peticion(nuevo);
-  }
-}
+/**
+ * Grupos con reordenados pendientes: el orden que debe verse (`deseado`), el último
+ * confirmado por el servidor y si alguno falló.
+ */
+const tandas = new Map<string, { deseado: Favorito[]; confirmado: Favorito[]; fallida: boolean }>();
+alCambiarDeUsuario(() => tandas.clear());
 
 export function useBookmarks(groupId?: string) {
   const estado = useAuthStore((s) => s.estado);
   return useQuery({
     queryKey: ["favoritos", groupId ?? "todos"],
     enabled: estado === "autenticada",
-    queryFn: () =>
-      conSesion((token) =>
+    queryFn: async () => {
+      const res = await conSesion((token) =>
         api<{ favoritos: Favorito[] }>(
           groupId ? `/api/v1/bookmarks?grupo=${encodeURIComponent(groupId)}` : "/api/v1/bookmarks",
           { token },
         ),
-      ),
+      );
+      // Con reordenados pendientes, el servidor aún responde con el orden antiguo.
+      const tanda = groupId ? tandas.get(groupId) : undefined;
+      return tanda ? { favoritos: ordenarComo(res.favoritos, tanda.deseado) } : res;
+    },
     select: (res) => res.favoritos,
   });
 }
@@ -62,6 +60,7 @@ function useInvalidar() {
   return () => {
     cliente.invalidateQueries({ queryKey: ["favoritos"] });
     cliente.invalidateQueries({ queryKey: ["grupos"] });
+    cliente.invalidateQueries({ queryKey: ["frecuentes"] });
   };
 }
 
@@ -104,16 +103,89 @@ export function useEditarFavorito() {
   });
 }
 
-export function useBorrarFavorito() {
+/** `alFallar` se ejecuta aunque el componente que borra ya se haya desmontado. */
+export function useBorrarFavorito(alFallar?: (error: unknown) => void) {
   const invalidar = useInvalidar();
   return useMutation({
     mutationFn: (id: string) =>
       conSesion((token) => api(`/api/v1/bookmarks/${id}`, { method: "DELETE", token })),
+    onMutate: () => ({ sesion: sesionActual() }),
     onSuccess: invalidar,
+    onError: (error, _id, contexto) => {
+      if (contexto?.sesion === sesionActual()) alFallar?.(error);
+    },
   });
 }
 
-export function useRegistrarVisita() {  return useMutation({
+/**
+ * Reordena dentro de un grupo mostrando el nuevo orden antes de que responda el servidor.
+ * Los reordenados seguidos forman una tanda: se envían de uno en uno y solo cuando termina
+ * el último se refresca la caché y, si alguno falló, se recupera el orden confirmado.
+ */
+export function useReordenarFavorito(groupId: string) {
+  const cliente = useQueryClient();
+  const invalidar = useInvalidar();
+  const clave = ["favoritos", groupId];
+  const mutationKey = ["reordenar", groupId];
+
+  function aplicarOrden(referencia: Favorito[]) {
+    const actual = cliente.getQueryData<{ favoritos: Favorito[] }>(clave);
+    if (actual) {
+      cliente.setQueryData(clave, { favoritos: ordenarComo(actual.favoritos, referencia) });
+    }
+  }
+
+  return useMutation({
+    mutationKey,
+    scope: { id: `reordenar-${groupId}` },
+    mutationFn: ({ id, orden }: { id: string; orden: number }) =>
+      conSesion((token) =>
+        api<{ favorito: Favorito }>(`/api/v1/bookmarks/${id}`, {
+          method: "PUT",
+          body: { orden },
+          token,
+        }),
+      ),
+    onMutate: ({ id, orden }) => {
+      const contexto = { sesion: sesionActual() };
+      const previo = cliente.getQueryData<{ favoritos: Favorito[] }>(clave)?.favoritos;
+      if (!previo) return contexto;
+      let tanda = tandas.get(groupId);
+      if (!tanda || cliente.isMutating({ mutationKey }) === 1) {
+        tanda = { deseado: previo, confirmado: previo, fallida: false };
+        tandas.set(groupId, tanda);
+        useAvisosStore.getState().cerrar("orden");
+      }
+      tanda.deseado = moverEnLista(previo, id, orden);
+      aplicarOrden(tanda.deseado);
+      return contexto;
+    },
+    // Lo que termine después de cambiar de usuario no toca tandas ni avisos.
+    onSuccess: (_datos, { id, orden }, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
+      const tanda = tandas.get(groupId);
+      if (tanda) tanda.confirmado = moverEnLista(tanda.confirmado, id, orden);
+    },
+    onError: (_error, _variables, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
+      const tanda = tandas.get(groupId);
+      if (tanda) tanda.fallida = true;
+      // Aquí y no en el componente, que puede haberse desmontado.
+      useAvisosStore.getState().avisar("orden", "No se pudo guardar el nuevo orden.");
+    },
+    onSettled: (_datos, _error, _variables, contexto) => {
+      if (contexto?.sesion !== sesionActual()) return;
+      if (cliente.isMutating({ mutationKey }) !== 1) return;
+      const tanda = tandas.get(groupId);
+      tandas.delete(groupId);
+      if (tanda?.fallida) aplicarOrden(tanda.confirmado);
+      invalidar();
+    },
+  });
+}
+
+export function useRegistrarVisita() {
+  return useMutation({
     mutationFn: (id: string) =>
       conSesion((token) => api(`/api/v1/bookmarks/${id}/visita`, { method: "POST", token })),
   });

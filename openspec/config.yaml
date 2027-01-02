@@ -1,2 +1,7 @@
 schema: spec-driven
 skillsScope: project
+context: |
+  Stack: Node.js, TypeScript en modo strict y SQLite (better-sqlite3 con Drizzle: evitar sintaxis de otros motores).
+  Los cambios de esquema se hacen solo mediante migraciones reversibles.
+  Cada escenario de la spec debe tener al menos un test.
+  Requieren aprobación humana: migraciones destructivas, autenticación y dependencias nuevas.
